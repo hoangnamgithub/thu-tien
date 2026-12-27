@@ -213,7 +213,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 </script>
 <script>
 var INIT = (function () { var p = {}; try { new URLSearchParams(location.search).forEach(function (v, k) { p[k] = v; }); } catch (e) {} p.app = '1'; return { params: p }; })();
-var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.2.1", dataAt: 0, os: true };
+var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.2.2", dataAt: 0, os: true };
 
 // ============ CHIA TIỀN (giống hệt Code.gs) ============
 // <split>
@@ -845,6 +845,7 @@ function adminSessions() {
         }).join('') + '</table><div class="acts" style="margin-top:10px;justify-content:flex-start">' +
         '<button class="btn sm" data-act="remind" data-id="' + esc(s.id) + '">📋 Copy tin nhắc nợ</button>' +
         (s.draft ? '<button class="btn sm pri" data-act="publishS" data-id="' + esc(s.id) + '">📣 Công khai</button>' : '') +
+        (!s.draft && st.collected === 0 ? '<button class="btn sm ghost" data-act="unpublishS" data-id="' + esc(s.id) + '">↩️ Về nháp</button>' : '') +
         (!s.draft && S.admin.data.pushReady && st.owed > 0 ? '<button class="btn sm" data-act="notifyOwed" data-id="' + esc(s.id) + '">🔔 Báo tiền buổi này</button>' : '') +
         '<button class="btn sm" data-act="editS" data-id="' + esc(s.id) + '">✏️ Sửa</button>' +
         '<button class="btn sm" data-act="addPersonal" data-id="' + esc(s.id) + '">＋ Khoản riêng</button>' +
@@ -1318,6 +1319,11 @@ var ACT = {
     var id = attr(el, 'data-id'), push = S.admin.data.pushReady;
     if (!confirm('Công khai buổi ' + fdate(IDX.s[id].date) + '? Mọi người sẽ thấy và trả được.')) return;
     adminCall('adminPublishSession', id, false).then(function () { toast('Đã công khai.' + (push ? ' Muốn báo tiền thì bấm 🔔 Báo tiền buổi này.' : ''), 4500); }).catch(function () {});
+  },
+  unpublishS: function (el) {
+    var id = attr(el, 'data-id');
+    if (!confirm('Chuyển buổi ' + fdate(IDX.s[id].date) + ' về nháp? Thành viên sẽ không thấy buổi này nữa cho tới khi bạn công khai lại.')) return;
+    adminCall('adminUnpublishSession', id).then(function () { toast('Đã chuyển về nháp.'); }).catch(function (e) { toast(errMsg(e), 6000); });
   },
   delS: function (el) {
     var id = attr(el, 'data-id'), st = sessStats(id);
