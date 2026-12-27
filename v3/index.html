@@ -203,7 +203,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 </script>
 <script>
 var INIT = (function () { var p = {}; try { new URLSearchParams(location.search).forEach(function (v, k) { p[k] = v; }); } catch (e) {} p.app = '1'; return { params: p }; })();
-var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.0.0", dataAt: 0 };
+var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.0.1", dataAt: 0 };
 
 // ============ CHIA TIỀN (giống hệt Code.gs) ============
 // <split>
@@ -1036,7 +1036,7 @@ function adminMembers() {
 function adminTx() {
   var d = S.admin.data;
   var color = function (r) { return /^Đã khớp/.test(r) ? 'paid' : /^Thiếu|^Trùng/.test(r) ? 'pending' : 'unpaid'; };
-  var h = '<div class="card"><h3>💳 Giao dịch từ SePay</h3>';
+  var h = '<div class="card"><h3>💳 Giao dịch đã nhận (SePay / payOS)</h3>';
   if (!d.tx.length) h += '<div class="empty">' + (d.autoCheck ? 'Chưa có giao dịch nào liên quan.' : 'Chưa kết nối SePay hay payOS.') + '</div>';
   else h += '<table class="tbl">' + d.tx.slice(0, 100).map(function (t) {
     return '<tr><td><b>' + money(t.amount) + '</b><div class="tiny muted">' + esc(fdt(t.date)) + '</div></td><td class="tiny" style="word-break:break-word">' + esc(t.content) +
@@ -1396,7 +1396,7 @@ window.addEventListener('focus', function () {
 window.addEventListener('pageshow', function (e) { if (e.persisted && S.pay && S.pay.status !== 'paid' && Date.now() - S.payAt > 10 * 60e3) refreshPay(); });
 
 // Đang mở trực tiếp (không qua app trên màn hình chính) → gợi ý cài app
-if (!(INIT.params && INIT.params.app) && $('appLink')) $('appLink').innerHTML = ' · <a href="https://hoangnamgithub.github.io/thu-tien/" target="_blank" rel="noopener">📲 Cài app lên màn hình chính</a>';
+if (!(INIT.params && INIT.params.app) && $('appLink')) $('appLink').innerHTML = ' · <a href="https://hoangnamgithub.github.io/thu-tien/v3/" target="_blank" rel="noopener">📲 Cài app lên màn hình chính</a>';
 
 // ============ THU-TIEN-V3 ============
 var v3T = null;
