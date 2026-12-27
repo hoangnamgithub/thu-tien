@@ -213,7 +213,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 </script>
 <script>
 var INIT = (function () { var p = {}; try { new URLSearchParams(location.search).forEach(function (v, k) { p[k] = v; }); } catch (e) {} p.app = '1'; return { params: p }; })();
-var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.1.8", dataAt: 0, os: true };
+var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.1.9", dataAt: 0, os: true };
 
 // ============ CHIA TIỀN (giống hệt Code.gs) ============
 // <split>
@@ -722,7 +722,10 @@ function renderAdmin() {
   }
   if (!A.data) {
     if (A.loadErr) return '<div class="card empty">Không tải được dữ liệu quản trị.<br><span class="small">' + esc(A.loadErr) + '</span><br><br><button class="btn" data-act="retryAdmin">Thử lại</button> <button class="btn ghost" data-act="logout">Thoát</button></div>';
-    loadAdmin(); return '<div class="skel"></div><div class="skel"></div><div class="skel"></div>';
+    // Có bản lưu lần trước trên máy → hiện ngay, cập nhật ngầm
+    var cached = null; try { cached = JSON.parse(lsGet('clb_adm_data') || 'null'); } catch (e) {}
+    if (cached && cached.d && cached.tk === A.token) { A.data = cached.d; setData(cached.d); setTimeout(loadAdmin, 0); }
+    else { loadAdmin(); return '<div class="skel"></div><div class="skel"></div><div class="skel"></div>'; }
   }
   var h = '<div class="between" style="margin-bottom:10px;align-items:flex-start"><div class="chips">' +
     chip('aTab', 'overview', 'Tổng quan', A.tab) + chip('aTab', 'sessions', 'Buổi đánh', A.tab) + chip('aTab', 'members', 'Thành viên', A.tab) +
@@ -735,16 +738,32 @@ function renderAdmin() {
   else h += adminSettings();
   return h;
 }
+// Tải số liệu quản trị ngầm: không khoá nút bấm; nếu trong lúc tải có thao tác khác cập nhật trước thì bỏ kết quả cũ
 function loadAdmin() {
-  if (S.admin.busy) return;
-  S.admin.busy = true;
-  rpc('adminGetData', S.admin.token).then(function (d) { adminSet(d); }).catch(adminErr);
+  if (S.admin.bg) return;
+  S.admin.bg = true;
+  var seq = S.admin.seq || 0;
+  if (S.admin.data && window.v3Status) v3Status('loading');
+  rpc('adminGetData', S.admin.token).then(function (d) {
+    S.admin.bg = false;
+    if (window.v3Status) v3Status('');
+    if ((S.admin.seq || 0) !== seq) return;
+    adminSet(d, true);
+  }, function (e) { S.admin.bg = false; if (window.v3Status) v3Status(''); if (S.admin.data && !/ADMIN_EXPIRED/.test(errMsg(e))) return; adminErr(e); });
 }
-function adminSet(d) { S.admin.busy = false; S.admin.loadErr = ''; S.admin.data = d; setData(d); render(); }
+function adminSet(d, fromBg) {
+  if (!fromBg) S.admin.busy = false;
+  S.admin.seq = (S.admin.seq || 0) + 1; S.admin.loadErr = ''; S.admin.data = d; setData(d);
+  lsSet('clb_adm_data', JSON.stringify({ tk: S.admin.token, t: Date.now(), d: d }));
+  // đang gõ trong ô nào đó (vd form buổi) thì không vẽ lại khi cập nhật ngầm, tránh mất chữ
+  var a = document.activeElement;
+  if (fromBg && a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return;
+  render();
+}
 function adminErr(e) {
   S.admin.busy = false;
   var m = errMsg(e);
-  if (/ADMIN_EXPIRED/.test(m)) { S.admin.token = ''; S.admin.data = null; lsSet('clb_adm', null); toast('Phiên đăng nhập đã hết, hãy đăng nhập lại.'); render(); return; }
+  if (/ADMIN_EXPIRED/.test(m)) { S.admin.token = ''; S.admin.data = null; lsSet('clb_adm', null); lsSet('clb_adm_data', null); toast('Phiên đăng nhập đã hết, hãy đăng nhập lại.'); render(); return; }
   if (!S.admin.data) S.admin.loadErr = m;
   toast(m, 5000); if (!S.admin.edit) render();
 }
@@ -1195,7 +1214,7 @@ var ACT = {
     var v = { bank: p.bankCode, acc: p.accountNo, name: p.accountName, amount: String(p.amount), content: p.content }[k];
     copyText(v); toast('Đã copy: ' + v);
   },
-  logout: function () { S.admin.token = ''; S.admin.data = null; S.admin.edit = null; lsSet('clb_adm', null); S.view = 'me'; render(); },
+  logout: function () { S.admin.token = ''; S.admin.data = null; S.admin.edit = null; lsSet('clb_adm', null); lsSet('clb_adm_data', null); S.view = 'me'; render(); },
   aTab: function (el) { S.admin.tab = attr(el, 'data-v'); S.admin.edit = null; render(); window.scrollTo(0, 0); },
   sync: function () { adminCall('adminSync', false).then(syncToast).catch(function () {}); },
   syncDeep: function () { adminCall('adminSync', true).then(syncToast).catch(function () {}); },
@@ -1514,7 +1533,7 @@ function quietRefresh() {
   if (document.visibilityState !== 'visible' || S.pay) return;
   var a = document.activeElement;
   if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return; // đang gõ / chọn thì thôi
-  if (S.view === 'admin') { if (S.admin.token && S.admin.data && !S.admin.edit && !S.admin.busy) loadAdmin(); }
+  if (S.view === 'admin') { if (S.admin.token && S.admin.data && !S.admin.edit && !S.admin.busy && !S.admin.bg) loadAdmin(); }
   else loadData(true);
 }
 // Hỏi máy chủ "số liệu có đổi không" 5 giây/lần (rất nhẹ); đổi thì tải lại ngay. Vẫn tải lại đầy đủ mỗi phút cho chắc.
