@@ -213,7 +213,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 </script>
 <script>
 var INIT = (function () { var p = {}; try { new URLSearchParams(location.search).forEach(function (v, k) { p[k] = v; }); } catch (e) {} p.app = '1'; return { params: p }; })();
-var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.1.10", dataAt: 0, os: true };
+var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.2.0", dataAt: 0, os: true };
 
 // ============ CHIA TIỀN (giống hệt Code.gs) ============
 // <split>
@@ -420,7 +420,7 @@ function chip(act, v, label, cur) { return '<button class="chip' + (v === cur ? 
 
 // ----- CỦA TÔI -----
 function myRows() {
-  return (IDX.byMem[S.me] || []).map(function (a) { return { a: a, s: IDX.s[a.s] }; })
+  return (IDX.byMem[S.me] || []).filter(function (a) { return IDX.s[a.s] && !IDX.s[a.s].draft; }).map(function (a) { return { a: a, s: IDX.s[a.s] }; })
     .sort(function (x, y) { return x.s.date < y.s.date ? 1 : x.s.date > y.s.date ? -1 : 0; });
 }
 function payable(a) { return a.owed > 0 && a.st !== 'pending'; }
@@ -498,7 +498,7 @@ function renderPayBar() {
 
 // ----- LỊCH SỬ -----
 function renderHistory() {
-  var all = sortedSessions();
+  var all = sortedSessions().filter(function (s) { return !s.draft; }); // buổi nháp chỉ hiện ở trang quản trị
   if (!all.length) return '<div class="card empty">Chưa có buổi đánh nào.</div>';
   var months = [];
   all.forEach(function (s) { var m = s.date.slice(0, 7); if (months.indexOf(m) < 0) months.push(m); });
@@ -787,7 +787,7 @@ function adminOverview() {
   (d.warnings || []).forEach(function (w) { h += '<div class="warn">⚠️ ' + esc(w) + '</div>'; });
   var collected = 0, owed = 0, overSum = 0, pend = [], overs = [];
   d.attend.forEach(function (a) {
-    if (!IDX.s[a.s]) return;
+    if (!IDX.s[a.s] || IDX.s[a.s].draft) return; // buổi nháp chưa tính vào công nợ
     collected += a.paid; owed += a.owed;
     if (a.st === 'pending') pend.push(a);
     if (a.st === 'over') { overs.push(a); overSum += a.paid - a.due; }
@@ -809,7 +809,7 @@ function adminOverview() {
   if (overs.length) h += '<div class="card"><h3>💜 Trả dư — cần hoàn tiền hoặc trừ buổi sau</h3>' + rowsTbl(overs, true) + '</div>';
   var debts = {};
   d.attend.forEach(function (a) {
-    if (a.owed <= 0 || !IDX.s[a.s]) return;
+    if (a.owed <= 0 || !IDX.s[a.s] || IDX.s[a.s].draft) return;
     var o = debts[a.m] = debts[a.m] || { m: a.m, owed: 0, rows: [] };
     o.owed += a.owed; o.rows.push(a);
   });
@@ -834,7 +834,7 @@ function adminSessions() {
   if (!list.length) return h + '<div class="card empty">Chưa có buổi nào.</div>';
   return h + list.map(function (s) {
     var st = sessStats(s.id), open = A.openS[s.id];
-    var r = '<div class="card"><div class="between" style="cursor:pointer;align-items:flex-start" data-act="toggleAS" data-id="' + esc(s.id) + '"><div><b>' + fdate(s.date) + '</b> <span class="small muted">' + timeRange(s) + ' · ' + esc(s.title) + '</span>' +
+    var r = '<div class="card"' + (s.draft ? ' style="border-style:dashed"' : '') + '><div class="between" style="cursor:pointer;align-items:flex-start" data-act="toggleAS" data-id="' + esc(s.id) + '"><div>' + (s.draft ? '<span class="pill pending">📝 Nháp</span> ' : '') + '<b>' + fdate(s.date) + '</b> <span class="small muted">' + timeRange(s) + ' · ' + esc(s.title) + '</span>' +
       '<div class="tiny muted">' + costLine(s) + ' = <b>' + money(s.total) + '</b> · ' + st.n + ' người</div></div>' +
       '<div style="text-align:right"><div class="small"><b>' + st.done + '/' + st.n + '</b></div>' + (st.pending ? '<span class="pill pending">' + st.pending + ' chờ</span>' : '') + '</div></div>';
     if (open) {
@@ -844,7 +844,8 @@ function adminSessions() {
           return '<tr><td><b>' + esc(mname(a.m)) + '</b><div class="tiny muted">' + breakdown(a, s) + '</div></td><td class="r">' + money(a.due) + '</td><td class="r">' + money(a.paid) + '<br>' + pill(a.st) + '</td><td><div class="acts">' + stBtns(s.id, a) + '</div></td></tr>';
         }).join('') + '</table><div class="acts" style="margin-top:10px;justify-content:flex-start">' +
         '<button class="btn sm" data-act="remind" data-id="' + esc(s.id) + '">📋 Copy tin nhắc nợ</button>' +
-        (S.admin.data.pushReady && st.owed > 0 ? '<button class="btn sm" data-act="notifyOwed" data-id="' + esc(s.id) + '">🔔 Báo tiền buổi này</button>' : '') +
+        (s.draft ? '<button class="btn sm pri" data-act="publishS" data-id="' + esc(s.id) + '">📣 Công khai' + (S.admin.data.pushReady ? ' & báo tiền' : '') + '</button>' : '') +
+        (!s.draft && S.admin.data.pushReady && st.owed > 0 ? '<button class="btn sm" data-act="notifyOwed" data-id="' + esc(s.id) + '">🔔 Báo tiền buổi này</button>' : '') +
         '<button class="btn sm" data-act="editS" data-id="' + esc(s.id) + '">✏️ Sửa</button>' +
         '<button class="btn sm" data-act="addPersonal" data-id="' + esc(s.id) + '">＋ Khoản riêng</button>' +
         '<button class="btn sm" data-act="delS" data-id="' + esc(s.id) + '" style="color:var(--red)">🗑 Xóa</button></div>';
@@ -922,6 +923,13 @@ function formCalc() {
   if (!dur) warn.push('Giờ bắt đầu/kết thúc chưa hợp lệ.');
   if (!sp.players && sp.timeTotal + sp.otherTotal > 0) warn.push('Cần ít nhất 1 người có số phút chơi > 0.');
   return { dur: dur, shuttle: shuttle, tubeCost: tubeCost, other: other, sp: sp, warn: warn };
+}
+/** Form đang tạo buổi mới hoặc sửa buổi còn nháp → có nút Lưu nháp / Công khai. */
+function isDraftForm() { var e = S.admin.edit; return !e.id || !!(IDX.s[e.id] && IDX.s[e.id].draft); }
+function notifiedMsg(d) {
+  var n = d && d.notified; if (!n) return '';
+  if (n.error) return ' (gửi thông báo lỗi: ' + n.error + ')';
+  return n.people ? ' Đã báo tiền cho ' + n.people + ' người (' + n.sent + ' tin tới máy đã bật thông báo).' : '';
 }
 function sessionForm() {
   var e = S.admin.edit, d = S.admin.data;
@@ -1004,7 +1012,10 @@ function sessionForm() {
     '<div class="tiny muted" style="margin-top:6px"><b>Chung</b>: chia đều cho người chơi (nước đá, gửi xe…). <b>Riêng</b>: chỉ người đó trả (mua hộ…); nhập số âm để <b>trừ</b> (VD người ứng trước tiền sân).</div></div>';
 
   h += '<div class="card sumbox"><div id="fSum"></div><div id="fWarn" class="err" style="margin-top:6px"></div>' +
-    '<div class="row" style="margin-top:12px"><button class="btn pri grow" data-act="saveS">💾 Lưu buổi đánh</button><button class="btn" data-act="cancelS">Hủy</button></div></div>';
+    (isDraftForm()
+      ? '<div class="row" style="margin-top:12px"><button class="btn grow" data-act="saveS" data-v="draft">📝 Lưu nháp</button><button class="btn pri grow" data-act="saveS" data-v="publish">📣 Lưu & công khai</button><button class="btn" data-act="cancelS">Hủy</button></div>' +
+        '<div class="tiny muted" style="margin-top:6px"><b>Nháp</b>: chỉ admin thấy, thành viên chưa thấy và chưa trả được. <b>Công khai</b>: mọi người thấy' + (S.admin.data.pushReady ? ' và người còn nợ nhận thông báo đóng tiền.' : '.') + '</div>'
+      : '<div class="row" style="margin-top:12px"><button class="btn pri grow" data-act="saveS" data-v="save">💾 Lưu buổi đánh</button><button class="btn" data-act="cancelS">Hủy</button></div>') + '</div>';
   return h;
 }
 function renderPTable() {
@@ -1051,7 +1062,7 @@ function adminMembers() {
   h += '<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h3 style="margin:0">' + (isG ? 'Khách giao lưu' : 'Thành viên CLB') + ' (' + mem.length + ')</h3>' +
     (isG && shownG.length ? '<button class="btn sm" data-act="hideAllGuests">Ẩn ' + shownG.length + ' khách đang hiện</button>' : '') + '</div>' +
     (mem.length ? '<table class="tbl">' + mem.map(function (m) {
-      var debt = (IDX.byMem[m.id] || []).reduce(function (s, a) { return s + a.owed; }, 0);
+      var debt = (IDX.byMem[m.id] || []).reduce(function (s, a) { return s + (IDX.s[a.s] && IDX.s[a.s].draft ? 0 : a.owed); }, 0);
       var nameCell = A.renaming === m.id
         ? '<div class="row"><input type="text" class="sm" id="rn-' + esc(m.id) + '" value="' + esc(m.name) + '"><button class="btn ok sm" data-act="saveRename" data-id="' + esc(m.id) + '">Lưu</button></div>'
         : '<b' + (m.active ? '' : ' class="muted"') + '>' + esc(m.name) + '</b><div class="tiny muted">' + esc(m.id) + ' · ' + (IDX.byMem[m.id] || []).length + ' buổi' + (debt ? ' · <span style="color:var(--amber)">nợ ' + money(debt) + '</span>' : '') + (m.active ? '' : ' · đã ẩn') + '</div>';
@@ -1281,7 +1292,8 @@ var ACT = {
     document.querySelector('[data-f=court]').value = e.court.toLocaleString('vi-VN');
     updatePreview();
   },
-  saveS: function () {
+  saveS: function (el) {
+    var mode = attr(el, 'data-v') || 'save';
     var e = S.admin.edit, c = formCalc();
     if (c.warn.length) return toast(c.warn[0], 4000);
     if (!formPeople().length && !e.items.some(function (i) { return i.who; })) return toast('Chọn người chơi.');
@@ -1293,11 +1305,19 @@ var ACT = {
         .concat(e.newTubes.filter(function (t) { return t.qty > 0; }).map(function (t) { return { typeId: t.typeId, qty: t.qty }; })),
       borrows: e.borrows.filter(function (b) { return b.qty > 0; }).map(function (b) { return { qty: b.qty, unit: b.unit || 0, lender: b.lender || '', desc: b.desc }; }),
       items: e.items.filter(function (i) { return i.amount || i.desc; }).map(function (i) { return { who: i.who, desc: i.desc, amount: i.amount }; }),
+      draft: mode === 'draft', notify: mode === 'publish',
     };
+    if (mode === 'publish' && !confirm('Công khai buổi này? Mọi người sẽ thấy số tiền' + (S.admin.data.pushReady ? ' và người còn nợ nhận thông báo.' : '.'))) return;
     if (payload.borrows.some(function (b) { return !b.unit; }) && !confirm('Có cầu mượn chưa nhập đơn giá (tính 0đ). Vẫn lưu?')) return;
-    var b = document.querySelector('[data-act=saveS]'); if (b) { b.disabled = true; b.innerHTML = '<span class="spin"></span>Đang lưu…'; }
-    adminCall('adminSaveSession', payload).then(function () { S.admin.edit = null; toast('Đã lưu buổi đánh.'); render(); })
-      .catch(function () { var b2 = document.querySelector('[data-act=saveS]'); if (b2) { b2.disabled = false; b2.innerHTML = '💾 Lưu buổi đánh'; } });
+    var old = el.innerHTML; el.disabled = true; el.innerHTML = '<span class="spin"></span>Đang lưu…';
+    adminCall('adminSaveSession', payload).then(function (d) {
+      S.admin.edit = null; toast(mode === 'draft' ? 'Đã lưu nháp (thành viên chưa thấy).' : mode === 'publish' ? 'Đã công khai buổi đánh.' + notifiedMsg(d) : 'Đã lưu buổi đánh.', 4500); render();
+    }).catch(function () { el.disabled = false; el.innerHTML = old; });
+  },
+  publishS: function (el) {
+    var id = attr(el, 'data-id'), push = S.admin.data.pushReady;
+    if (!confirm('Công khai buổi ' + fdate(IDX.s[id].date) + '? Mọi người sẽ thấy và trả được' + (push ? ', người còn nợ nhận thông báo đóng tiền.' : '.'))) return;
+    adminCall('adminPublishSession', id, push).then(function (d) { toast('Đã công khai.' + notifiedMsg(d), 4500); }).catch(function () {});
   },
   delS: function (el) {
     var id = attr(el, 'data-id'), st = sessStats(id);
