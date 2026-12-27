@@ -213,7 +213,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 </script>
 <script>
 var INIT = (function () { var p = {}; try { new URLSearchParams(location.search).forEach(function (v, k) { p[k] = v; }); } catch (e) {} p.app = '1'; return { params: p }; })();
-var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.1.2", dataAt: 0, os: true };
+var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.1.3", dataAt: 0, os: true };
 
 // ============ CHIA TIỀN (giống hệt Code.gs) ============
 // <split>
@@ -1496,6 +1496,7 @@ function pushCard() {
   if (!window.V3) return '';
   if (pushIOSBrowser()) return '<div class="card small">🔔 <b>Muốn nhận thông báo</b> khi buổi mới chốt tiền và khi đã nhận tiền? Cài app lên màn hình chính (Chia sẻ → Thêm vào MH chính) rồi mở từ biểu tượng.</div>';
   if (!pushOk()) return '';
+  if (typeof Notification === 'undefined' || !('PushManager' in window)) return '<div class="card small">🔕 Máy này chưa nhận được thông báo từ app web (iPhone cần <b>iOS 16.4 trở lên</b>: Cài đặt → Cài đặt chung → Cập nhật phần mềm). Các tính năng khác vẫn dùng bình thường.</div>';
   if (S.push.busy) return '<div class="card small">⏳ Đang bật thông báo… (nếu iPhone hỏi, chọn <b>Cho phép</b>)' + pushDiag() + '</div>';
   if (S.push.opted) return '<div class="card"><div class="between"><div class="small">🔔 <b>Đã bật thông báo</b><div class="tiny muted">Báo khi buổi mới chốt tiền và khi đã nhận tiền của bạn.</div></div><button class="btn sm ghost" data-act="pushOff">Tắt</button></div>' + pushDiag() + '</div>';
   if (S.push.denied) return '<div class="card small">🔕 Bạn đã chặn thông báo. Muốn bật lại: Cài đặt iPhone → Thông báo → Thu tiền.' + pushDiag() + '</div>';
