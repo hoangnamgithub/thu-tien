@@ -21,7 +21,8 @@
   OneSignalDeferred.push(function (OneSignal) {
     return OneSignal.init({ appId: "6e0ed542-5a13-478d-bdc8-f374a8f9e9ef", serviceWorkerPath: "thu-tien/v3/push/onesignal/OneSignalSDKWorker.js",
       serviceWorkerParam: { scope: "/thu-tien/v3/push/onesignal/" }, notifyButton: { enable: false }, autoResubscribe: true,
-      safari_web_id: 'web.onesignal.auto.11a76d30-e2a9-4f46-9be9-382fbd4a01f1' }); // safari_web_id: chỉ cho Safari cũ trên Mac
+      safari_web_id: 'web.onesignal.auto.11a76d30-e2a9-4f46-9be9-382fbd4a01f1' }) // safari_web_id: chỉ cho Safari cũ trên Mac
+      .catch(function (e) { window.__osInitErr = String(e && e.message || e); });
   });
 </script>
 <style>
@@ -212,7 +213,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 </script>
 <script>
 var INIT = (function () { var p = {}; try { new URLSearchParams(location.search).forEach(function (v, k) { p[k] = v; }); } catch (e) {} p.app = '1'; return { params: p }; })();
-var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.1.1", dataAt: 0, os: true };
+var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.1.2", dataAt: 0, os: true };
 
 // ============ CHIA TIỀN (giống hệt Code.gs) ============
 // <split>
@@ -1449,36 +1450,56 @@ function pushIOSBrowser() {
   var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   return ios && !(window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches));
 }
-function withOS(fn) {
+function withOS(fn, ms) {
   return new Promise(function (res, rej) {
     if (!window.OneSignalDeferred) { rej(new Error('Thông báo chỉ có trong app thu-tien-v3.')); return; }
-    var done = false, t = setTimeout(function () { if (!done) rej(new Error('Chưa tải được dịch vụ thông báo, kiểm tra mạng rồi thử lại.')); }, 15000);
+    var done = false, t = setTimeout(function () { if (!done) rej(new Error(window.__osInitErr ? 'Dịch vụ thông báo lỗi: ' + window.__osInitErr : 'Chưa tải được dịch vụ thông báo, kiểm tra mạng rồi thử lại.')); }, ms || 15000);
     OneSignalDeferred.push(function (OS) { Promise.resolve().then(function () { return fn(OS); }).then(function (v) { done = true; clearTimeout(t); res(v); }, function (e) { done = true; clearTimeout(t); rej(e); }); });
   });
 }
 function pushRefresh() {
   return withOS(function (OS) {
-    S.push.ready = true; S.push.perm = !!OS.Notifications.permission; S.push.opted = !!(OS.User.PushSubscription && OS.User.PushSubscription.optedIn);
+    var sub = OS.User.PushSubscription || {};
+    S.push.ready = true; S.push.perm = !!OS.Notifications.permission; S.push.opted = !!sub.optedIn; S.push.subId = sub.id || '';
     S.push.denied = typeof Notification !== 'undefined' && Notification.permission === 'denied';
     if (S.push.opted && S.me && OS.User.externalId !== S.me) OS.login(S.me);
     render();
-  }).catch(function () {});
+  }, 20000).catch(function (e) { S.push.err = errMsg(e); });
 }
+/** Gọi trong lúc bấm nút: xin quyền thông báo của iPhone NGAY (iOS chỉ cho xin quyền khi người dùng vừa bấm), rồi mới nhờ OneSignal đăng ký. */
 function pushEnable() {
-  return withOS(function (OS) {
-    return Promise.resolve(OS.Notifications.requestPermission()).then(function () {
-      if (!OS.Notifications.permission) { pushRefresh(); toast('Bạn chưa cho phép thông báo.', 3500); return false; }
-      return Promise.resolve(OS.User.PushSubscription.optIn()).then(function () { return S.me ? OS.login(S.me) : null; }).then(function () { pushRefresh(); toast('Đã bật thông báo 🔔'); return true; });
+  if (typeof Notification === 'undefined' || !('PushManager' in window)) {
+    toast('Máy này chưa nhận thông báo được: cần iOS 16.4 trở lên và mở app từ biểu tượng trên màn hình chính.', 5000);
+    return Promise.resolve(false);
+  }
+  var ask;
+  try {
+    ask = Notification.permission === 'granted' ? Promise.resolve('granted')
+      : new Promise(function (res) { var r = Notification.requestPermission(res); if (r && r.then) r.then(res); });
+  } catch (e) { ask = Promise.resolve('error'); }
+  S.push.busy = true; render();
+  return ask.then(function (perm) {
+    if (perm !== 'granted') { S.push.busy = false; S.push.denied = perm === 'denied'; render(); toast(perm === 'denied' ? 'Bạn đã chặn thông báo. Mở Cài đặt iPhone → Thông báo → Thu tiền để bật lại.' : 'Bạn chưa cho phép thông báo.', 4500); return false; }
+    return withOS(function (OS) {
+      return Promise.resolve(OS.User.PushSubscription.optIn()).then(function () { return S.me ? OS.login(S.me) : null; });
+    }, 30000).then(function () {
+      S.push.busy = false; S.push.err = ''; return pushRefresh().then(function () { toast('Đã bật thông báo 🔔'); return true; });
     });
-  }).catch(function (e) { toast(errMsg(e), 4000); return false; });
+  }).catch(function (e) { S.push.busy = false; S.push.err = errMsg(e); render(); toast(errMsg(e), 5000); return false; });
+}
+function pushDiag() {
+  var p = S.push;
+  return '<details class="tiny muted" style="margin-top:6px"><summary>Chi tiết kỹ thuật</summary>Dịch vụ: ' + (p.ready ? 'đã tải' : 'chưa tải') + ' · Quyền: ' + (typeof Notification === 'undefined' ? 'không hỗ trợ' : Notification.permission) +
+    ' · Đăng ký: ' + (p.opted ? 'có' : 'chưa') + (p.subId ? ' (' + esc(p.subId.slice(0, 8)) + '…)' : '') + (window.__osInitErr ? '<br>Lỗi khởi động: ' + esc(window.__osInitErr) : '') + (p.err ? '<br>Lỗi gần nhất: ' + esc(p.err) : '') + '</details>';
 }
 function pushCard() {
   if (!window.V3) return '';
   if (pushIOSBrowser()) return '<div class="card small">🔔 <b>Muốn nhận thông báo</b> khi buổi mới chốt tiền và khi đã nhận tiền? Cài app lên màn hình chính (Chia sẻ → Thêm vào MH chính) rồi mở từ biểu tượng.</div>';
-  if (!pushOk() || !S.push.ready || typeof Notification === 'undefined') return '';
-  if (S.push.opted) return '<div class="card"><div class="between"><div class="small">🔔 <b>Đã bật thông báo</b><div class="tiny muted">Báo khi buổi mới chốt tiền và khi đã nhận tiền của bạn.</div></div><button class="btn sm ghost" data-act="pushOff">Tắt</button></div></div>';
-  if (S.push.denied) return '<div class="card small">🔕 Bạn đã chặn thông báo. Muốn bật lại: Cài đặt iPhone → Thông báo → Thu tiền.</div>';
-  return '<div class="card"><div class="between"><div class="small">🔔 <b>Nhận thông báo</b><div class="tiny muted">Khi buổi mới chốt tiền và khi đã nhận tiền của bạn.</div></div><button class="btn sm pri" data-act="pushOn">Bật</button></div></div>';
+  if (!pushOk()) return '';
+  if (S.push.busy) return '<div class="card small">⏳ Đang bật thông báo… (nếu iPhone hỏi, chọn <b>Cho phép</b>)' + pushDiag() + '</div>';
+  if (S.push.opted) return '<div class="card"><div class="between"><div class="small">🔔 <b>Đã bật thông báo</b><div class="tiny muted">Báo khi buổi mới chốt tiền và khi đã nhận tiền của bạn.</div></div><button class="btn sm ghost" data-act="pushOff">Tắt</button></div>' + pushDiag() + '</div>';
+  if (S.push.denied) return '<div class="card small">🔕 Bạn đã chặn thông báo. Muốn bật lại: Cài đặt iPhone → Thông báo → Thu tiền.' + pushDiag() + '</div>';
+  return '<div class="card"><div class="between"><div class="small">🔔 <b>Nhận thông báo</b><div class="tiny muted">Khi buổi mới chốt tiền và khi đã nhận tiền của bạn.</div></div><button class="btn sm pri" data-act="pushOn">Bật</button></div>' + (S.push.err ? pushDiag() : '') + '</div>';
 }
 if (pushOk()) {
   withOS(function (OS) {
