@@ -213,7 +213,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 </script>
 <script>
 var INIT = (function () { var p = {}; try { new URLSearchParams(location.search).forEach(function (v, k) { p[k] = v; }); } catch (e) {} p.app = '1'; return { params: p }; })();
-var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.2.0", dataAt: 0, os: true };
+var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.2.1", dataAt: 0, os: true };
 
 // ============ CHIA TIỀN (giống hệt Code.gs) ============
 // <split>
@@ -844,7 +844,7 @@ function adminSessions() {
           return '<tr><td><b>' + esc(mname(a.m)) + '</b><div class="tiny muted">' + breakdown(a, s) + '</div></td><td class="r">' + money(a.due) + '</td><td class="r">' + money(a.paid) + '<br>' + pill(a.st) + '</td><td><div class="acts">' + stBtns(s.id, a) + '</div></td></tr>';
         }).join('') + '</table><div class="acts" style="margin-top:10px;justify-content:flex-start">' +
         '<button class="btn sm" data-act="remind" data-id="' + esc(s.id) + '">📋 Copy tin nhắc nợ</button>' +
-        (s.draft ? '<button class="btn sm pri" data-act="publishS" data-id="' + esc(s.id) + '">📣 Công khai' + (S.admin.data.pushReady ? ' & báo tiền' : '') + '</button>' : '') +
+        (s.draft ? '<button class="btn sm pri" data-act="publishS" data-id="' + esc(s.id) + '">📣 Công khai</button>' : '') +
         (!s.draft && S.admin.data.pushReady && st.owed > 0 ? '<button class="btn sm" data-act="notifyOwed" data-id="' + esc(s.id) + '">🔔 Báo tiền buổi này</button>' : '') +
         '<button class="btn sm" data-act="editS" data-id="' + esc(s.id) + '">✏️ Sửa</button>' +
         '<button class="btn sm" data-act="addPersonal" data-id="' + esc(s.id) + '">＋ Khoản riêng</button>' +
@@ -1014,7 +1014,7 @@ function sessionForm() {
   h += '<div class="card sumbox"><div id="fSum"></div><div id="fWarn" class="err" style="margin-top:6px"></div>' +
     (isDraftForm()
       ? '<div class="row" style="margin-top:12px"><button class="btn grow" data-act="saveS" data-v="draft">📝 Lưu nháp</button><button class="btn pri grow" data-act="saveS" data-v="publish">📣 Lưu & công khai</button><button class="btn" data-act="cancelS">Hủy</button></div>' +
-        '<div class="tiny muted" style="margin-top:6px"><b>Nháp</b>: chỉ admin thấy, thành viên chưa thấy và chưa trả được. <b>Công khai</b>: mọi người thấy' + (S.admin.data.pushReady ? ' và người còn nợ nhận thông báo đóng tiền.' : '.') + '</div>'
+        '<div class="tiny muted" style="margin-top:6px"><b>Nháp</b>: chỉ admin thấy, thành viên chưa thấy và chưa trả được. <b>Công khai</b>: mọi người thấy và trả được. Thông báo đóng tiền không tự gửi: bấm “🔔 Báo tiền buổi này” khi bạn muốn.</div>'
       : '<div class="row" style="margin-top:12px"><button class="btn pri grow" data-act="saveS" data-v="save">💾 Lưu buổi đánh</button><button class="btn" data-act="cancelS">Hủy</button></div>') + '</div>';
   return h;
 }
@@ -1305,19 +1305,19 @@ var ACT = {
         .concat(e.newTubes.filter(function (t) { return t.qty > 0; }).map(function (t) { return { typeId: t.typeId, qty: t.qty }; })),
       borrows: e.borrows.filter(function (b) { return b.qty > 0; }).map(function (b) { return { qty: b.qty, unit: b.unit || 0, lender: b.lender || '', desc: b.desc }; }),
       items: e.items.filter(function (i) { return i.amount || i.desc; }).map(function (i) { return { who: i.who, desc: i.desc, amount: i.amount }; }),
-      draft: mode === 'draft', notify: mode === 'publish',
+      draft: mode === 'draft', notify: false,
     };
-    if (mode === 'publish' && !confirm('Công khai buổi này? Mọi người sẽ thấy số tiền' + (S.admin.data.pushReady ? ' và người còn nợ nhận thông báo.' : '.'))) return;
+    if (mode === 'publish' && !confirm('Công khai buổi này? Mọi người sẽ thấy số tiền và trả được.')) return;
     if (payload.borrows.some(function (b) { return !b.unit; }) && !confirm('Có cầu mượn chưa nhập đơn giá (tính 0đ). Vẫn lưu?')) return;
     var old = el.innerHTML; el.disabled = true; el.innerHTML = '<span class="spin"></span>Đang lưu…';
     adminCall('adminSaveSession', payload).then(function (d) {
-      S.admin.edit = null; toast(mode === 'draft' ? 'Đã lưu nháp (thành viên chưa thấy).' : mode === 'publish' ? 'Đã công khai buổi đánh.' + notifiedMsg(d) : 'Đã lưu buổi đánh.', 4500); render();
+      S.admin.edit = null; toast(mode === 'draft' ? 'Đã lưu nháp (thành viên chưa thấy).' : mode === 'publish' ? 'Đã công khai buổi đánh.' + (S.admin.data.pushReady ? ' Muốn báo tiền thì mở buổi, bấm 🔔 Báo tiền buổi này.' : '') : 'Đã lưu buổi đánh.', 4500); render();
     }).catch(function () { el.disabled = false; el.innerHTML = old; });
   },
   publishS: function (el) {
     var id = attr(el, 'data-id'), push = S.admin.data.pushReady;
-    if (!confirm('Công khai buổi ' + fdate(IDX.s[id].date) + '? Mọi người sẽ thấy và trả được' + (push ? ', người còn nợ nhận thông báo đóng tiền.' : '.'))) return;
-    adminCall('adminPublishSession', id, push).then(function (d) { toast('Đã công khai.' + notifiedMsg(d), 4500); }).catch(function () {});
+    if (!confirm('Công khai buổi ' + fdate(IDX.s[id].date) + '? Mọi người sẽ thấy và trả được.')) return;
+    adminCall('adminPublishSession', id, false).then(function () { toast('Đã công khai.' + (push ? ' Muốn báo tiền thì bấm 🔔 Báo tiền buổi này.' : ''), 4500); }).catch(function () {});
   },
   delS: function (el) {
     var id = attr(el, 'data-id'), st = sessStats(id);
