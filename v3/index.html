@@ -213,7 +213,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 </script>
 <script>
 var INIT = (function () { var p = {}; try { new URLSearchParams(location.search).forEach(function (v, k) { p[k] = v; }); } catch (e) {} p.app = '1'; return { params: p }; })();
-var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.1.9", dataAt: 0, os: true };
+var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.1.10", dataAt: 0, os: true };
 
 // ============ CHIA TIỀN (giống hệt Code.gs) ============
 // <split>
@@ -1550,7 +1550,9 @@ setInterval(function () {
 setInterval(quietRefresh, 60000);
 if (pushOk()) {
   withOS(function (OS) {
-    OS.Notifications.addEventListener('foregroundWillDisplay', function () { setTimeout(quietRefresh, 300); }); // vừa có thông báo → lấy số mới
+    OS.Notifications.addEventListener('foregroundWillDisplay', function () { // vừa có thông báo → lấy số mới / kiểm tra mã đang chờ ngay
+      setTimeout(function () { if (S.pay && S.pay.status !== 'paid') checkPay(false); else quietRefresh(); }, 300);
+    });
     OS.Notifications.addEventListener('permissionChange', pushRefresh);
     if (OS.User.PushSubscription) OS.User.PushSubscription.addEventListener('change', pushRefresh);
   }).catch(function () {});
