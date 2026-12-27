@@ -213,7 +213,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 </script>
 <script>
 var INIT = (function () { var p = {}; try { new URLSearchParams(location.search).forEach(function (v, k) { p[k] = v; }); } catch (e) {} p.app = '1'; return { params: p }; })();
-var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.1.5", dataAt: 0, os: true };
+var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.1.6", dataAt: 0, os: true };
 
 // ============ CHIA TIỀN (giống hệt Code.gs) ============
 // <split>
@@ -1108,6 +1108,8 @@ function adminSettings() {
   };
   h += '<div class="card"><h3>💳 Cổng tự ghi nhận chuyển khoản</h3>' +
     gwOpt('sepay', 'SePay', true, (d.sepayReady ? '✅ Đã có token. ' : 'Chưa có token (nhập ở menu trong Google Sheet) → thành viên tự báo, admin duyệt. ') + 'Chuyển vào tài khoản ở trang “Cấu hình”, khớp theo nội dung CK.') +
+    (d.sepayHookUrl ? '<div class="tiny muted" style="margin:0 0 10px 30px">⚡ Webhook SePay (ghi nhận tức thì): dán vào my.sepay.vn/webhooks. Link có mã bí mật, đừng gửi cho ai. <a href="#" data-act="copySepayHook">copy link</a><br>' +
+      (d.sepayHook ? 'Lần gần nhất SePay gọi tới: ' + esc(new Date(d.sepayHook.at).toLocaleString('vi-VN')) + ' · ' + esc(d.sepayHook.r) : 'Chưa nhận được lần gọi nào từ SePay.') + '</div>' : '') +
     gwOpt('payos', 'payOS', d.payosReady, (d.payosReady ? '✅ Đã có khóa. ' : 'Cần nhập khóa bên dưới trước. ') + 'Mỗi lần trả có QR + số tài khoản riêng, đúng số tiền; tiền về tài khoản đã liên kết payOS.') +
     '<div class="tiny muted" style="margin:6px 0 10px">Đổi cổng chỉ áp dụng cho mã tạo <b>sau</b> khi lưu. Mã đã tạo vẫn được ghi nhận theo cổng cũ.</div>' +
     (d.payosReady ? '<div class="tiny muted" style="margin:0 0 10px">⚡ Ghi nhận tức thì: dán link này vào payOS → Kênh thanh toán → <b>Webhook URL</b>: <span style="word-break:break-all;color:var(--link)">' + esc(d.webhookUrl || '') + '</span>' +
@@ -1313,6 +1315,7 @@ var ACT = {
     adminCall('adminSaveSettings', { DEFAULT_START: $('sStart').value, DEFAULT_END: $('sEnd').value, DEFAULT_TITLE: $('sTitle').value, COURT_PRICE_PER_HOUR: digits($('sCph').value) || '', COURT_COUNT: $('sCourts').value, PAYMENT_EXPIRE_HOURS: $('sExp').value })
       .then(function () { toast('Đã lưu cài đặt.'); }).catch(function () {});
   },
+  copySepayHook: function () { copyText(S.admin.data.sepayHookUrl || ''); toast('Đã copy link webhook SePay.'); },
   copyHook: function () { copyText(S.admin.data.webhookUrl || ''); toast('Đã copy link webhook.'); },
   savePush: function () {
     var k = $('osKey').value.trim(); if (!k) { toast('Dán REST API Key vào trước.'); return; }
