@@ -213,7 +213,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 </script>
 <script>
 var INIT = (function () { var p = {}; try { new URLSearchParams(location.search).forEach(function (v, k) { p[k] = v; }); } catch (e) {} p.app = '1'; return { params: p }; })();
-var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.1.3", dataAt: 0, os: true };
+var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.1.4", dataAt: 0, os: true };
 
 // ============ CHIA TIỀN (giống hệt Code.gs) ============
 // <split>
@@ -395,12 +395,12 @@ function breakdown(a, s) {
 
 // ============ TẢI DỮ LIỆU ============
 function loadData(silent) {
-  v3Status('loading');
+  if (!silent || Date.now() - V3.dataAt > 60e3) v3Status('loading'); // tự cập nhật ngầm 20 giây/lần thì không hiện
   return rpc('apiGetData').then(function (d) {
     V3.dataAt = Date.now(); lsSet('v3-data', JSON.stringify({ t: V3.dataAt, d: d }));
     setData(d); render(); v3Status('ok');
   }).catch(function (e) {
-    if (S.data) { v3Status('stale', errMsg(e)); return; } // đang có số liệu lưu sẵn → giữ nguyên, báo nhẹ
+    if (S.data) { if (!silent || Date.now() - V3.dataAt > 120e3) v3Status('stale', errMsg(e)); else v3Status(''); return; } // đang có số liệu lưu sẵn → giữ nguyên, báo nhẹ
     v3Status('');
     if (!silent) $('view').innerHTML = '<div class="card empty">Không tải được dữ liệu.<br><span class="small">' + esc(errMsg(e)) + '</span><br><br><button class="btn" data-act="reload">Thử lại</button></div>';
   });
@@ -585,7 +585,7 @@ function closePay() {
 // Hỏi dồn dập lúc mới mở mã (đa số chuyển trong vài phút đầu), thưa dần về sau cho đỡ tốn quota.
 function pollGap() {
   var age = Date.now() - S.pollStart;
-  return age < 5 * 60e3 ? 2000 : age < 10 * 60e3 ? 5000 : 10000;
+  return age < 2 * 60e3 ? 1500 : age < 5 * 60e3 ? 2500 : age < 10 * 60e3 ? 5000 : 10000;
 }
 function startPoll() {
   stopPoll();
@@ -1110,6 +1110,8 @@ function adminSettings() {
     gwOpt('sepay', 'SePay', true, (d.sepayReady ? '✅ Đã có token. ' : 'Chưa có token (nhập ở menu trong Google Sheet) → thành viên tự báo, admin duyệt. ') + 'Chuyển vào tài khoản ở trang “Cấu hình”, khớp theo nội dung CK.') +
     gwOpt('payos', 'payOS', d.payosReady, (d.payosReady ? '✅ Đã có khóa. ' : 'Cần nhập khóa bên dưới trước. ') + 'Mỗi lần trả có QR + số tài khoản riêng, đúng số tiền; tiền về tài khoản đã liên kết payOS.') +
     '<div class="tiny muted" style="margin:6px 0 10px">Đổi cổng chỉ áp dụng cho mã tạo <b>sau</b> khi lưu. Mã đã tạo vẫn được ghi nhận theo cổng cũ.</div>' +
+    (d.payosReady ? '<div class="tiny muted" style="margin:0 0 10px">⚡ Ghi nhận tức thì: dán link này vào payOS → Kênh thanh toán → <b>Webhook URL</b>: <span style="word-break:break-all;color:var(--link)">' + esc(d.webhookUrl || '') + '</span>' +
+      ' <a href="#" data-act="copyHook">copy</a><br>' + (d.payosWebhookAt ? '✅ payOS đã báo về lần gần nhất: ' + esc(new Date(d.payosWebhookAt).toLocaleString('vi-VN')) : 'Chưa nhận được lần báo nào từ payOS.') + '</div>' : '') +
     '<button class="btn pri block" data-act="saveGw">Lưu cổng</button>' +
     '<details style="margin-top:12px"' + (d.payosReady ? '' : ' open') + '><summary class="small"><b>Khóa payOS</b> ' + (d.payosReady ? '(đã có — nhập lại để thay)' : '(chưa có)') + '</summary>' +
     '<div class="tiny muted" style="margin:6px 0">Lấy ở my.payos.vn → Kênh thanh toán → Thông tin tích hợp. Khóa được cất trong Script Properties, không hiện lại ở đây.</div>' +
@@ -1310,6 +1312,7 @@ var ACT = {
     adminCall('adminSaveSettings', { DEFAULT_START: $('sStart').value, DEFAULT_END: $('sEnd').value, DEFAULT_TITLE: $('sTitle').value, COURT_PRICE_PER_HOUR: digits($('sCph').value) || '', COURT_COUNT: $('sCourts').value, PAYMENT_EXPIRE_HOURS: $('sExp').value })
       .then(function () { toast('Đã lưu cài đặt.'); }).catch(function () {});
   },
+  copyHook: function () { copyText(S.admin.data.webhookUrl || ''); toast('Đã copy link webhook.'); },
   savePush: function () {
     var k = $('osKey').value.trim(); if (!k) { toast('Dán REST API Key vào trước.'); return; }
     adminCall('adminSetPushKey', { key: k }).then(function () { toast('Đã nối OneSignal ✅', 3000); }).catch(function () {});
@@ -1430,7 +1433,7 @@ document.addEventListener('visibilitychange', function () {
   if (document.visibilityState !== 'visible') return;
   if (S.pay && S.pay.status !== 'paid') {
     if (Date.now() - S.payAt > 10 * 60e3) { refreshPay(); return; } // mở từ lâu → kiểm tra mã còn đúng không
-    checkPay(false); if (!S.poll && S.pay.autoCheck) { S.pollStart = Math.max(S.pollStart, Date.now() - 4 * 60e3); startPoll(); } // vừa quay lại từ app ngân hàng → hỏi ngay
+    checkPay(false); if (S.pay.autoCheck) { S.pollStart = Math.max(S.pollStart, Date.now() - 60e3); startPoll(); } // vừa quay lại từ app ngân hàng → hỏi ngay, hỏi dồn 1 phút
   }
   else if (S.data && !S.pay && S.view !== 'admin') loadData(true);
 });
@@ -1502,8 +1505,18 @@ function pushCard() {
   if (S.push.denied) return '<div class="card small">🔕 Bạn đã chặn thông báo. Muốn bật lại: Cài đặt iPhone → Thông báo → Thu tiền.' + pushDiag() + '</div>';
   return '<div class="card"><div class="between"><div class="small">🔔 <b>Nhận thông báo</b><div class="tiny muted">Khi buổi mới chốt tiền và khi đã nhận tiền của bạn.</div></div><button class="btn sm pri" data-act="pushOn">Bật</button></div>' + (S.push.err ? pushDiag() : '') + '</div>';
 }
+// Tự cập nhật số liệu khi đang mở app (để máy khác trả tiền xong là máy này thấy luôn, không cần tải lại)
+function quietRefresh() {
+  if (document.visibilityState !== 'visible' || S.pay) return;
+  var a = document.activeElement;
+  if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return; // đang gõ / chọn thì thôi
+  if (S.view === 'admin') { if (S.admin.token && S.admin.data && !S.admin.edit && !S.admin.busy) loadAdmin(); }
+  else loadData(true);
+}
+setInterval(quietRefresh, 20000);
 if (pushOk()) {
   withOS(function (OS) {
+    OS.Notifications.addEventListener('foregroundWillDisplay', function () { setTimeout(quietRefresh, 300); }); // vừa có thông báo → lấy số mới
     OS.Notifications.addEventListener('permissionChange', pushRefresh);
     if (OS.User.PushSubscription) OS.User.PushSubscription.addEventListener('change', pushRefresh);
   }).catch(function () {});
