@@ -203,7 +203,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 </script>
 <script>
 var INIT = (function () { var p = {}; try { new URLSearchParams(location.search).forEach(function (v, k) { p[k] = v; }); } catch (e) {} p.app = '1'; return { params: p }; })();
-var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.0.1", dataAt: 0 };
+var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.1.0", dataAt: 0, os: false };
 
 // ============ CHIA TIỀN (giống hệt Code.gs) ============
 // <split>
@@ -452,6 +452,7 @@ function renderMe() {
   if (overPaid.length) h += '<div class="small" style="margin-top:8px;color:#d8b4fe">💜 Bạn đã trả dư ' + money(overPaid.reduce(function (s, r) { return s + r.a.paid - r.a.due; }, 0)) + ', admin sẽ hoàn lại hoặc trừ vào buổi sau.</div>';
   if (clubOwes.length) h += '<div class="small" style="margin-top:8px;color:#d8b4fe">💜 CLB còn nợ bạn ' + money(clubOwes.reduce(function (s, r) { return s + r.a.paid - r.a.due; }, 0)) + ' (tiền cầu cho mượn), admin sẽ trả lại.</div>';
   h += '</div>';
+  h += pushCard();
   var f = S.filter;
   var nPaid = rows.length - open.length;
   h += '<div class="between" style="margin:4px 2px 10px"><div class="chips">' +
@@ -784,7 +785,7 @@ function adminOverview() {
     o.owed += a.owed; o.rows.push(a);
   });
   var list = Object.keys(debts).map(function (k) { return debts[k]; }).sort(function (a, b) { return b.owed - a.owed; });
-  h += '<div class="card"><h3>📋 Công nợ theo thành viên</h3>';
+  h += '<div class="card"><div class="between"><h3>📋 Công nợ theo thành viên</h3>' + (d.pushReady && list.length ? '<button class="btn sm" data-act="notifyOwed" data-id="">🔔 Nhắc tất cả</button>' : '') + '</div>';
   if (!list.length) h += '<div class="empty">Không ai còn nợ 🎉</div>';
   else h += list.map(function (o) {
     var open = S.admin.openM[o.m];
@@ -814,6 +815,7 @@ function adminSessions() {
           return '<tr><td><b>' + esc(mname(a.m)) + '</b><div class="tiny muted">' + breakdown(a, s) + '</div></td><td class="r">' + money(a.due) + '</td><td class="r">' + money(a.paid) + '<br>' + pill(a.st) + '</td><td><div class="acts">' + stBtns(s.id, a) + '</div></td></tr>';
         }).join('') + '</table><div class="acts" style="margin-top:10px;justify-content:flex-start">' +
         '<button class="btn sm" data-act="remind" data-id="' + esc(s.id) + '">📋 Copy tin nhắc nợ</button>' +
+        (S.admin.data.pushReady && st.owed > 0 ? '<button class="btn sm" data-act="notifyOwed" data-id="' + esc(s.id) + '">🔔 Báo tiền buổi này</button>' : '') +
         '<button class="btn sm" data-act="editS" data-id="' + esc(s.id) + '">✏️ Sửa</button>' +
         '<button class="btn sm" data-act="addPersonal" data-id="' + esc(s.id) + '">＋ Khoản riêng</button>' +
         '<button class="btn sm" data-act="delS" data-id="' + esc(s.id) + '" style="color:var(--red)">🗑 Xóa</button></div>';
@@ -1105,6 +1107,16 @@ function adminSettings() {
     '<label class="field"><span>API Key</span><input type="password" id="poKey" autocomplete="off"></label>' +
     '<label class="field"><span>Checksum Key</span><input type="password" id="poSum" autocomplete="off"></label>' +
     '<div class="acts"><button class="btn" data-act="savePayos">Lưu & kiểm tra khóa</button>' + (d.payosReady ? '<button class="btn ghost" data-act="clearPayos">Xóa khóa</button>' : '') + '</div></details></div>';
+  h += '<div class="card"><h3>🔔 Thông báo (OneSignal)</h3>' +
+    '<div class="small" style="margin-bottom:8px">' + (d.pushReady ? '✅ Đã nối OneSignal: tự báo khi nhận tiền, khi có người báo đã chuyển; nút “Báo tiền” ở từng buổi và “Nhắc tất cả” ở Tổng quan.' : 'Chưa nối. Dán REST API Key (OneSignal → Settings → Keys & IDs) rồi bấm Lưu.') + '</div>' +
+    (d.pushError ? '<div class="tiny" style="color:var(--red);margin-bottom:8px">Lỗi gần nhất: ' + esc(d.pushError) + '</div>' : '') +
+    '<details' + (d.pushReady ? '' : ' open') + '><summary class="small"><b>REST API Key</b> ' + (d.pushReady ? '(đã có — nhập lại để thay)' : '(chưa có)') + '</summary>' +
+    '<label class="field"><span>REST API Key</span><input type="password" id="osKey" autocomplete="off"></label>' +
+    '<div class="acts"><button class="btn" data-act="savePush">Lưu & kiểm tra</button>' + (d.pushReady ? '<button class="btn ghost" data-act="clearPush">Xóa key</button>' : '') + '</div></details>' +
+    (pushOk() ? '<div class="line" style="margin-top:12px"><div class="grow"><b>Nhận thông báo admin trên máy này</b><div class="tiny muted">Báo khi có tiền về, khi có người báo đã chuyển.</div></div>' +
+      (S.push.admin ? '<button class="btn sm ghost" data-act="pushAdmin" data-v="0">Tắt</button>' : '<button class="btn sm pri" data-act="pushAdmin" data-v="1">Bật</button>') + '</div>'
+      : (window.V3 ? '' : '<div class="tiny muted" style="margin-top:10px">Muốn chính máy này nhận thông báo admin: mở app thu-tien-v3 trên màn hình chính → Cài đặt.</div>')) +
+    '</div>';
   return h;
 }
 /** Tin nhắc nợ dạng danh sách để dán vào Zalo/Messenger. */
@@ -1288,6 +1300,29 @@ var ACT = {
     adminCall('adminSaveSettings', { DEFAULT_START: $('sStart').value, DEFAULT_END: $('sEnd').value, DEFAULT_TITLE: $('sTitle').value, COURT_PRICE_PER_HOUR: digits($('sCph').value) || '', COURT_COUNT: $('sCourts').value, PAYMENT_EXPIRE_HOURS: $('sExp').value })
       .then(function () { toast('Đã lưu cài đặt.'); }).catch(function () {});
   },
+  savePush: function () {
+    var k = $('osKey').value.trim(); if (!k) { toast('Dán REST API Key vào trước.'); return; }
+    adminCall('adminSetPushKey', { key: k }).then(function () { toast('Đã nối OneSignal ✅', 3000); }).catch(function () {});
+  },
+  clearPush: function () { if (confirm('Xóa REST API Key? Thông báo sẽ ngừng gửi.')) adminCall('adminSetPushKey', { clear: true }).then(function () { toast('Đã xóa key.'); }).catch(function () {}); },
+  notifyOwed: function (el) {
+    var id = attr(el, 'data-id');
+    if (!confirm(id ? 'Gửi thông báo tiền buổi ' + fdate(IDX.s[id].date) + ' cho những người còn nợ?' : 'Gửi thông báo nhắc nợ cho tất cả người còn nợ?')) return;
+    rpc('adminNotifyOwed', S.admin.token, id).then(function (r) {
+      toast(r.people ? 'Đã gửi cho ' + r.people + ' người còn nợ (' + r.sent + ' tin tới máy đã bật thông báo).' : 'Không ai còn nợ.', 4500);
+    }).catch(function (e) { toast(errMsg(e), 4000); });
+  },
+  pushOn: function () { pushEnable(); },
+  pushOff: function () { withOS(function (OS) { return OS.User.PushSubscription.optOut(); }).then(pushRefresh).catch(function () {}); },
+  pushAdmin: function (el) {
+    var on = attr(el, 'data-v') === '1';
+    (on ? pushEnable() : Promise.resolve(true)).then(function (ok) {
+      if (!ok) return;
+      return withOS(function (OS) { return on ? OS.User.addTag('clb_admin', '1') : OS.User.removeTag('clb_admin'); }).then(function () {
+        lsSet('clb_push_admin', on ? '1' : null); S.push.admin = on; render(); toast(on ? 'Máy này sẽ nhận thông báo admin.' : 'Đã tắt thông báo admin trên máy này.');
+      });
+    }).catch(function (e) { toast(errMsg(e), 4000); });
+  },
   saveGw: function () {
     var r = document.querySelector('input[name=gw]:checked'); if (!r) return;
     adminCall('adminSaveSettings', { PAYMENT_PROVIDER: r.value }).then(function () { toast('Đã chuyển sang ' + (r.value === 'payos' ? 'payOS' : 'SePay') + '.'); }).catch(function () {});
@@ -1323,7 +1358,7 @@ document.addEventListener('click', function (ev) {
 });
 document.addEventListener('change', function (ev) {
   var t = ev.target, e = S.admin.edit;
-  if (t.id === 'meSel') { S.me = t.value; lsSet('clb_me', S.me || null); S.selFor = ''; S.filter = 'unpaid'; render(); return; }
+  if (t.id === 'meSel') { S.me = t.value; lsSet('clb_me', S.me || null); S.selFor = ''; S.filter = 'unpaid'; render(); if (S.push.opted && S.me) withOS(function (OS) { return OS.login(S.me); }).catch(function () {}); return; }
   if (t.id === 'hMonth') { S.hMonth = t.value; render(); return; }
   if (t.hasAttribute('data-sel')) { S.sel[attr(t, 'data-sel')] = t.checked; render(); return; }
   if (!e) return;
@@ -1397,6 +1432,52 @@ window.addEventListener('pageshow', function (e) { if (e.persisted && S.pay && S
 
 // Đang mở trực tiếp (không qua app trên màn hình chính) → gợi ý cài app
 if (!(INIT.params && INIT.params.app) && $('appLink')) $('appLink').innerHTML = ' · <a href="https://hoangnamgithub.github.io/thu-tien/v3/" target="_blank" rel="noopener">📲 Cài app lên màn hình chính</a>';
+
+// ============ THÔNG BÁO (chỉ trong app thu-tien-v3, dùng OneSignal) ============
+S.push = { ready: false, perm: false, opted: false, admin: lsGet('clb_push_admin') === '1' };
+function pushOk() { return !!(window.V3 && V3.os && window.OneSignalDeferred); }
+function pushIOSBrowser() {
+  var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  return ios && !(window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches));
+}
+function withOS(fn) {
+  return new Promise(function (res, rej) {
+    if (!window.OneSignalDeferred) { rej(new Error('Thông báo chỉ có trong app thu-tien-v3.')); return; }
+    var done = false, t = setTimeout(function () { if (!done) rej(new Error('Chưa tải được dịch vụ thông báo, kiểm tra mạng rồi thử lại.')); }, 15000);
+    OneSignalDeferred.push(function (OS) { Promise.resolve().then(function () { return fn(OS); }).then(function (v) { done = true; clearTimeout(t); res(v); }, function (e) { done = true; clearTimeout(t); rej(e); }); });
+  });
+}
+function pushRefresh() {
+  return withOS(function (OS) {
+    S.push.ready = true; S.push.perm = !!OS.Notifications.permission; S.push.opted = !!(OS.User.PushSubscription && OS.User.PushSubscription.optedIn);
+    S.push.denied = typeof Notification !== 'undefined' && Notification.permission === 'denied';
+    if (S.push.opted && S.me && OS.User.externalId !== S.me) OS.login(S.me);
+    render();
+  }).catch(function () {});
+}
+function pushEnable() {
+  return withOS(function (OS) {
+    return Promise.resolve(OS.Notifications.requestPermission()).then(function () {
+      if (!OS.Notifications.permission) { pushRefresh(); toast('Bạn chưa cho phép thông báo.', 3500); return false; }
+      return Promise.resolve(OS.User.PushSubscription.optIn()).then(function () { return S.me ? OS.login(S.me) : null; }).then(function () { pushRefresh(); toast('Đã bật thông báo 🔔'); return true; });
+    });
+  }).catch(function (e) { toast(errMsg(e), 4000); return false; });
+}
+function pushCard() {
+  if (!window.V3) return '';
+  if (pushIOSBrowser()) return '<div class="card small">🔔 <b>Muốn nhận thông báo</b> khi buổi mới chốt tiền và khi đã nhận tiền? Cài app lên màn hình chính (Chia sẻ → Thêm vào MH chính) rồi mở từ biểu tượng.</div>';
+  if (!pushOk() || !S.push.ready || typeof Notification === 'undefined') return '';
+  if (S.push.opted) return '<div class="card"><div class="between"><div class="small">🔔 <b>Đã bật thông báo</b><div class="tiny muted">Báo khi buổi mới chốt tiền và khi đã nhận tiền của bạn.</div></div><button class="btn sm ghost" data-act="pushOff">Tắt</button></div></div>';
+  if (S.push.denied) return '<div class="card small">🔕 Bạn đã chặn thông báo. Muốn bật lại: Cài đặt iPhone → Thông báo → Thu tiền.</div>';
+  return '<div class="card"><div class="between"><div class="small">🔔 <b>Nhận thông báo</b><div class="tiny muted">Khi buổi mới chốt tiền và khi đã nhận tiền của bạn.</div></div><button class="btn sm pri" data-act="pushOn">Bật</button></div></div>';
+}
+if (pushOk()) {
+  withOS(function (OS) {
+    OS.Notifications.addEventListener('permissionChange', pushRefresh);
+    if (OS.User.PushSubscription) OS.User.PushSubscription.addEventListener('change', pushRefresh);
+  }).catch(function () {});
+  pushRefresh();
+}
 
 // ============ THU-TIEN-V3 ============
 var v3T = null;
