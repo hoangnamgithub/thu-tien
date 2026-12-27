@@ -213,7 +213,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 </script>
 <script>
 var INIT = (function () { var p = {}; try { new URLSearchParams(location.search).forEach(function (v, k) { p[k] = v; }); } catch (e) {} p.app = '1'; return { params: p }; })();
-var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.1.7", dataAt: 0, os: true };
+var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.1.8", dataAt: 0, os: true };
 
 // ============ CHIA TIỀN (giống hệt Code.gs) ============
 // <split>
@@ -1517,7 +1517,18 @@ function quietRefresh() {
   if (S.view === 'admin') { if (S.admin.token && S.admin.data && !S.admin.edit && !S.admin.busy) loadAdmin(); }
   else loadData(true);
 }
-setInterval(quietRefresh, 20000);
+// Hỏi máy chủ "số liệu có đổi không" 5 giây/lần (rất nhẹ); đổi thì tải lại ngay. Vẫn tải lại đầy đủ mỗi phút cho chắc.
+var dataVer = null, verBusy = false;
+setInterval(function () {
+  if (document.visibilityState !== 'visible' || S.pay || verBusy) return;
+  verBusy = true;
+  rpc('apiVersion').then(function (v) {
+    verBusy = false;
+    if (dataVer !== null && v !== dataVer) quietRefresh();
+    dataVer = v;
+  }, function () { verBusy = false; });
+}, 5000);
+setInterval(quietRefresh, 60000);
 if (pushOk()) {
   withOS(function (OS) {
     OS.Notifications.addEventListener('foregroundWillDisplay', function () { setTimeout(quietRefresh, 300); }); // vừa có thông báo → lấy số mới
