@@ -15,6 +15,15 @@
 <link rel="preconnect" href="https://script.google.com">
 <link rel="preconnect" href="https://script.googleusercontent.com">
 <title>Thu tiền CLB</title>
+<script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+<script>
+  window.OneSignalDeferred = window.OneSignalDeferred || [];
+  OneSignalDeferred.push(function (OneSignal) {
+    return OneSignal.init({ appId: "6e0ed542-5a13-478d-bdc8-f374a8f9e9ef", serviceWorkerPath: "thu-tien/v3/push/onesignal/OneSignalSDKWorker.js",
+      serviceWorkerParam: { scope: "/thu-tien/v3/push/onesignal/" }, notifyButton: { enable: false }, autoResubscribe: true,
+      safari_web_id: 'web.onesignal.auto.11a76d30-e2a9-4f46-9be9-382fbd4a01f1' }); // safari_web_id: chỉ cho Safari cũ trên Mac
+  });
+</script>
 <style>
   :root {
     --bg: #0b1120; --card: #141b2b; --card2: #1a2336; --line: #253049; --text: #e7ebf3; --muted: #8f9bb3;
@@ -203,7 +212,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 </script>
 <script>
 var INIT = (function () { var p = {}; try { new URLSearchParams(location.search).forEach(function (v, k) { p[k] = v; }); } catch (e) {} p.app = '1'; return { params: p }; })();
-var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.1.0", dataAt: 0, os: false };
+var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.1.1", dataAt: 0, os: true };
 
 // ============ CHIA TIỀN (giống hệt Code.gs) ============
 // <split>
