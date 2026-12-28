@@ -1,7 +1,11 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-<script>try { var _t = localStorage.getItem('clb-theme') || localStorage.getItem('clb-theme-club'); if (_t && _t !== 'dem') document.documentElement.setAttribute('data-theme', _t); } catch (e) {}</script>
+<script>try {
+  // "Than & vàng" đã được thay bằng "Hồng phấn"
+  ['clb-theme', 'clb-theme-club', 'clb-club-setting'].forEach(function (k) { if (localStorage.getItem(k) === 'vang') localStorage.setItem(k, 'hong'); });
+  var _t = localStorage.getItem('clb-theme') || localStorage.getItem('clb-theme-club'); if (_t && _t !== 'dem') document.documentElement.setAttribute('data-theme', _t);
+} catch (e) {}</script>
 <meta charset="utf-8">
 <meta name="theme-color" content="#0b1120">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -37,7 +41,7 @@
   :root[data-theme="chieu"] { --bg: #150b10; --card: #2b1e1e; --card2: #382a27; --line: #524138; --edge: #806956; --text: #f8eaf0; --muted: #ccabb9; --blue: #f6b896; --blue2: #f6b896; --on: #150b10; --ok: #8fd3a8; --chip: #584038; --link: #f8c6a8; --soft: #fed7aa; --tint: #2e1510; --hero1: #9a5038; --hero2: #8e4466; }
   :root[data-theme="tim"] { --bg: #0f0a1f; --card: #231e34; --card2: #2f2a41; --line: #46415a; --edge: #6f6a87; --text: #eee9fc; --muted: #b6b0d4; --blue: #c6b6f3; --blue2: #c6b6f3; --on: #0f0a1f; --ok: #8fd3a8; --chip: #473f5e; --link: #d0c3f7; --soft: #ddd6fe; --tint: #1e1442; --hero1: #5b4a9a; --hero2: #84478f; }
   :root[data-theme="bien"] { --bg: #04141a; --card: #11272d; --card2: #1a3339; --line: #2b4b52; --edge: #4b767e; --text: #e2f5f8; --muted: #98bdc5; --blue: #8fd5e2; --blue2: #8fd5e2; --on: #04141a; --ok: #8fd3a8; --chip: #2d4d55; --link: #a1deea; --soft: #a5f3fc; --tint: #082a33; --hero1: #2c6777; --hero2: #3b5a98; }
-  :root[data-theme="vang"] { --bg: #0e0d0b; --card: #232116; --card2: #312d1d; --line: #4a442a; --edge: #776d42; --text: #f3efe6; --muted: #bab3a3; --blue: #ead293; --blue2: #ead293; --on: #0e0d0b; --ok: #8fd3a8; --chip: #4f4831; --link: #f0dba6; --soft: #fde68a; --tint: #2a210d; --hero1: #7f6328; --hero2: #77492f; }
+  :root[data-theme="hong"] { --bg: #160c12; --card: #2b1e25; --card2: #392932; --line: #52404a; --edge: #806775; --text: #fbeef4; --muted: #c2afbc; --blue: #f5b3cf; --blue2: #f5b3cf; --on: #160c12; --ok: #8fd3a8; --chip: #573f4a; --link: #f8c4da; --soft: #fbcfe8; --tint: #2d1222; --hero1: #93506f; --hero2: #7a4f86; }
   .themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .sw { border: 2px solid transparent; border-radius: 12px; padding: 26px 8px 7px; color: #fff; font-size: 12px; font-weight: 700; text-align: left; cursor: pointer; text-shadow: 0 1px 2px rgba(0,0,0,.45); position: relative; }
   .sw.on { border-color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,.25); } .sw.on::after { content: "✓"; position: absolute; top: 5px; right: 8px; font-size: 13px; }
@@ -47,7 +51,7 @@
   .sw[data-theme-set="chieu"] { background: linear-gradient(135deg, #9a5038, #8e4466); }
   .sw[data-theme-set="tim"] { background: linear-gradient(135deg, #5b4a9a, #84478f); }
   .sw[data-theme-set="bien"] { background: linear-gradient(135deg, #2c6777, #3b5a98); }
-  .sw[data-theme-set="vang"] { background: linear-gradient(135deg, #7f6328, #77492f); }
+  .sw[data-theme-set="hong"] { background: linear-gradient(135deg, #93506f, #7a4f86); }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   button, input, select, textarea { font: inherit; color: inherit; }
@@ -197,7 +201,7 @@
 
 <script>
 // ================= PHỐI MÀU =================
-var THEMES = [['dem', 'Đêm xanh'], ['co', 'Sân cỏ'], ['chieu', 'Hoàng hôn'], ['tim', 'Tím mộng'], ['bien', 'Biển sâu'], ['vang', 'Than & vàng']];
+var THEMES = [['dem', 'Đêm xanh'], ['co', 'Sân cỏ'], ['chieu', 'Hoàng hôn'], ['tim', 'Tím mộng'], ['bien', 'Biển sâu'], ['hong', 'Hồng phấn']];
 function themeName(k) { for (var i = 0; i < THEMES.length; i++) if (THEMES[i][0] === k) return THEMES[i][1]; return k; }
 // Ngày theo giờ Việt Nam (yyyy-mm-dd) → mọi máy cùng ra một màu trong ngày
 function vnDay(offset) { return new Date(Date.now() + 7 * 3600e3 + (offset || 0) * 86400e3).toISOString().slice(0, 10); }
@@ -240,7 +244,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 </script>
 <script>
 var INIT = (function () { var p = {}; try { new URLSearchParams(location.search).forEach(function (v, k) { p[k] = v; }); } catch (e) {} p.app = '1'; return { params: p }; })();
-var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.4.0", dataAt: 0, os: true };
+var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.4.1", dataAt: 0, os: true };
 
 // ============ CHIA TIỀN (giống hệt Code.gs) ============
 // <split>
