@@ -239,7 +239,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 </script>
 <script>
 var INIT = (function () { var p = {}; try { new URLSearchParams(location.search).forEach(function (v, k) { p[k] = v; }); } catch (e) {} p.app = '1'; return { params: p }; })();
-var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.3.2", dataAt: 0, os: true };
+var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.3.3", dataAt: 0, os: true };
 
 // ============ CHIA TIỀN (giống hệt Code.gs) ============
 // <split>
@@ -1716,7 +1716,7 @@ window.addEventListener('online', function () { if (Date.now() - V3.dataAt > 60e
 // App lưu sẵn trên máy (service worker); có bản mới thì hiện nút Tải lại
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   var v3Reloading = false;
-  navigator.serviceWorker.register('sw.js').then(function (reg) {
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
     var show = function () { $('upd').hidden = false; $('updBtn').onclick = function () { v3Reloading = true; if (reg.waiting) reg.waiting.postMessage('skip'); else location.reload(); }; };
     if (reg.waiting && navigator.serviceWorker.controller) show();
     reg.addEventListener('updatefound', function () { var w = reg.installing; if (w) w.addEventListener('statechange', function () { if (w.state === 'installed' && navigator.serviceWorker.controller) show(); }); });
