@@ -239,7 +239,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 </script>
 <script>
 var INIT = (function () { var p = {}; try { new URLSearchParams(location.search).forEach(function (v, k) { p[k] = v; }); } catch (e) {} p.app = '1'; return { params: p }; })();
-var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.3.1", dataAt: 0, os: true };
+var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.3.2", dataAt: 0, os: true };
 
 // ============ CHIA TIỀN (giống hệt Code.gs) ============
 // <split>
@@ -1104,24 +1104,68 @@ function adminMembers() {
     (isG ? 'Khách đã ẩn mà đến chơi lại: gõ tên trong form tạo buổi là tự hiện lại.' : '“→ Khách” chuyển người đó sang danh sách khách giao lưu.') + '</div></div>';
   return h;
 }
+// ---- Tab Giao dịch: 2 danh sách tách riêng, có lọc / tìm / xem thêm (không phải cuộn cả trăm dòng) ----
+function foldVi(x) { return String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase(); }
+var PAGE = 20;
 function adminTx() {
-  var d = S.admin.data;
-  var color = function (r) { return /^Đã khớp/.test(r) ? 'paid' : /^Thiếu|^Trùng/.test(r) ? 'pending' : 'unpaid'; };
-  var h = '<div class="card"><h3>💳 Giao dịch đã nhận (SePay / payOS)</h3>';
-  if (!d.tx.length) h += '<div class="empty">' + (d.autoCheck ? 'Chưa có giao dịch nào liên quan.' : 'Chưa kết nối SePay hay payOS.') + '</div>';
-  else h += '<table class="tbl">' + d.tx.slice(0, 100).map(function (t) {
-    // 2 cột: số tiền | nội dung + mã + kết quả (kết quả dài thì tự xuống dòng, không tràn màn hình)
-    return '<tr><td style="width:78px"><b>' + money(t.amount) + '</b><div class="tiny muted">' + esc(fdt(t.date)) + '</div></td><td class="tiny" style="word-break:break-word">' + esc(t.content) +
-      '<div class="txtags">' + (t.code ? '<span class="pill info">' + esc(t.code) + '</span>' : '') + '<span class="pill pwrap ' + color(t.result) + '">' + esc(t.result) + '</span></div></td></tr>';
-  }).join('') + '</table>';
-  h += '</div><div class="card"><h3>🔖 Mã thanh toán gần đây</h3>';
-  var PSN = { waiting: ['Chờ thanh toán', 'info'], reported: ['Đã báo chuyển', 'pending'], paid: ['Đã thanh toán', 'paid'], short: ['Thiếu tiền', 'unpaid'], expired: ['Hết hạn', 'over'], cancelled: ['Đã hủy', 'unpaid'] };
-  if (!d.payments.length) h += '<div class="empty">Chưa có mã nào.</div>';
-  else h += '<table class="tbl">' + d.payments.slice(0, 100).map(function (p) {
-    var ps = PSN[p.status] || PSN.waiting;
-    return '<tr><td><b>' + esc(p.code) + '</b><div class="tiny muted">' + esc(fdt(p.createdAt)) + '</div></td><td>' + esc(mname(p.m)) + '<div class="tiny muted">' + p.sessions.length + ' buổi · ' + money(p.amount) + (p.gw === 'payos' ? ' · payOS' : '') + '</div></td><td><span class="pill ' + ps[1] + '">' + ps[0] + '</span></td></tr>';
-  }).join('') + '</table>';
-  return h + '</div>';
+  var A = S.admin;
+  A.txTab = A.txTab || 'tx'; A.txF = A.txF || 'all'; A.payF = A.payF || 'all';
+  var h = '<div class="row" style="gap:6px;margin-bottom:10px;flex-wrap:wrap">' + chip('txTab', 'tx', '💳 Giao dịch', A.txTab) + chip('txTab', 'pay', '🔖 Mã thanh toán', A.txTab) + '</div>';
+  h += '<div class="card">';
+  if (A.txTab === 'tx') {
+    h += '<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">' + chip('txF', 'all', 'Tất cả', A.txF) + chip('txF', 'issue', '⚠️ Cần xem', A.txF) + '</div>';
+  } else {
+    h += '<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">' + chip('payF', 'all', 'Tất cả', A.payF) + chip('payF', 'open', 'Đang chờ', A.payF) + chip('payF', 'reported', 'Đã báo chuyển', A.payF) + chip('payF', 'paid', 'Đã trả', A.payF) + chip('payF', 'expired', 'Hết hạn', A.payF) + '</div>';
+  }
+  h += '<input type="search" id="txQ" placeholder="Tìm tên, mã, nội dung, số tiền…" value="' + esc(A.txQ || '') + '" autocomplete="off" style="margin-bottom:6px">';
+  h += '<div id="txList">' + txListHtml() + '</div></div>';
+  return h;
+}
+function txListHtml() {
+  var A = S.admin, d = A.data, q = foldVi((A.txQ || '').trim()), qd = (A.txQ || '').replace(/\D/g, '');
+  var codeMem = {}; d.payments.forEach(function (p) { codeMem[p.code] = p.m; });
+  var hit = function (parts, amount) { return !q || foldVi(parts.join(' ')).indexOf(q) >= 0 || (qd.length >= 3 && String(amount).indexOf(qd) >= 0); };
+  var dayKey = function (s) { return (s || '').slice(0, 10); };
+  var dayLabel = function (k) { var t = vnDay(), y = vnDay(-1); return k === t ? 'Hôm nay' : k === y ? 'Hôm qua' : (k.slice(8, 10) + '/' + k.slice(5, 7) + '/' + k.slice(0, 4)); };
+  var rows, list, render1, empty;
+  if (A.txTab === 'tx') {
+    var color = function (r) { return /^Đã khớp/.test(r) ? 'paid' : /^Thiếu|^Trùng/.test(r) ? 'pending' : 'unpaid'; };
+    list = d.tx.filter(function (t) {
+      if (A.txF === 'issue' && /^Đã khớp/.test(t.result)) return false;
+      return hit([t.content, t.code, t.result, codeMem[t.code] ? mname(codeMem[t.code]) : ''], t.amount);
+    });
+    empty = d.tx.length ? 'Không có giao dịch nào khớp bộ lọc.' : (d.autoCheck ? 'Chưa có giao dịch nào liên quan.' : 'Chưa kết nối SePay hay payOS.');
+    render1 = function (t) {
+      var who = codeMem[t.code] ? '<b class="small">' + esc(mname(codeMem[t.code])) + '</b><br>' : '';
+      return '<tr><td style="width:78px"><b>' + money(t.amount) + '</b><div class="tiny muted">' + esc(fdt(t.date).slice(0, 5)) + '</div></td><td class="tiny" style="word-break:break-word">' + who + esc(t.content) +
+        '<div class="txtags">' + (t.code ? '<span class="pill info">' + esc(t.code) + '</span>' : '') + '<span class="pill pwrap ' + color(t.result) + '">' + esc(t.result) + '</span></div></td></tr>';
+    };
+  } else {
+    var PSN = { waiting: ['Chờ thanh toán', 'info'], reported: ['Đã báo chuyển', 'pending'], paid: ['Đã thanh toán', 'paid'], short: ['Thiếu tiền', 'unpaid'], expired: ['Hết hạn', 'over'], cancelled: ['Đã hủy', 'unpaid'] };
+    var want = { open: ['waiting', 'short'], reported: ['reported'], paid: ['paid'], expired: ['expired', 'cancelled'] }[A.payF];
+    list = d.payments.filter(function (p) {
+      if (want && want.indexOf(p.status) < 0) return false;
+      return hit([p.code, mname(p.m), (PSN[p.status] || [''])[0]], p.amount);
+    });
+    empty = d.payments.length ? 'Không có mã nào khớp bộ lọc.' : 'Chưa có mã nào.';
+    render1 = function (p) {
+      var ps = PSN[p.status] || PSN.waiting;
+      return '<tr><td><b>' + esc(p.code) + '</b><div class="tiny muted">' + esc(fdt(p.createdAt).slice(0, 5)) + '</div></td><td>' + esc(mname(p.m)) + '<div class="tiny muted">' + p.sessions.length + ' buổi · ' + money(p.amount) + (p.gw === 'payos' ? ' · payOS' : '') + '</div></td><td><span class="pill ' + ps[1] + '">' + ps[0] + '</span></td></tr>';
+    };
+  }
+  if (!list.length) return '<div class="empty">' + empty + '</div>';
+  var shown = A.txShow || PAGE, h = '', last = '';
+  rows = list.slice(0, shown);
+  h += '<table class="tbl">';
+  rows.forEach(function (x) {
+    var k = dayKey(A.txTab === 'tx' ? x.date : x.createdAt);
+    if (k !== last) { h += '<tr><td colspan="3" class="tiny" style="color:var(--muted);font-weight:700;padding-top:12px">' + dayLabel(k) + '</td></tr>'; last = k; }
+    h += render1(x);
+  });
+  h += '</table>';
+  if (list.length > shown) h += '<button class="btn block" data-act="txMore" style="margin-top:10px">Xem thêm ' + Math.min(PAGE, list.length - shown) + ' (còn ' + (list.length - shown) + ')</button>';
+  else if ((A.txTab === 'tx' ? d.tx : d.payments).length >= 300) h += '<div class="tiny muted" style="text-align:center;margin-top:10px">Trang chỉ giữ 300 dòng gần nhất. Cũ hơn xem trong Google Sheet (trang “' + (A.txTab === 'tx' ? 'Giao dịch' : 'Mã thanh toán') + '”).</div>';
+  return h;
 }
 function adminSettings() {
   var d = S.admin.data, st = d.settings || {}, A = S.admin, h = '';
@@ -1372,6 +1416,10 @@ var ACT = {
     adminCall('adminSaveMember', { id: id, name: v, active: m.active }).then(function () { S.admin.renaming = ''; render(); }).catch(function () {});
   },
   memTab: function (el) { S.admin.memTab = attr(el, 'data-v'); S.admin.renaming = ''; render(); },
+  txTab: function (el) { S.admin.txTab = attr(el, 'data-v'); S.admin.txShow = 0; render(); },
+  txF: function (el) { S.admin.txF = attr(el, 'data-v'); S.admin.txShow = 0; render(); },
+  payF: function (el) { S.admin.payF = attr(el, 'data-v'); S.admin.txShow = 0; render(); },
+  txMore: function () { S.admin.txShow = (S.admin.txShow || PAGE) + PAGE; var l = $('txList'); if (l) l.innerHTML = txListHtml(); },
   toggleGuest: function (el) { var m = IDX.m[attr(el, 'data-id')]; adminCall('adminSaveMember', { id: m.id, name: m.name, active: m.active, guest: !m.guest }).then(function () { toast(m.name + (m.guest ? ' đã chuyển thành thành viên.' : ' đã chuyển sang khách giao lưu.')); }).catch(function () {}); },
   hideAllGuests: function () {
     var ids = S.admin.data.members.filter(function (m) { return m.guest && m.active; }).map(function (m) { return m.id; });
@@ -1475,6 +1523,7 @@ document.addEventListener('change', function (ev) {
 document.addEventListener('input', function (ev) {
   var t = ev.target, e = S.admin.edit;
   if (t.id === 'appQ') { S.appQuery = t.value; renderPay(); return; }
+  if (t.id === 'txQ') { S.admin.txQ = t.value; S.admin.txShow = 0; var l = $('txList'); if (l) l.innerHTML = txListHtml(); return; }
   if (t.id === 'mQ') { var q = t.value.trim().toLowerCase(); document.querySelectorAll('#mgrid label, #ggrid label').forEach(function (l) { l.style.display = !q || attr(l, 'data-name').indexOf(q) >= 0 ? '' : 'none'; }); return; }
   if (t.id === 'cph' || t.id === 'sCph' || t.id === 'ntPrice' || t.id === 'tyPrice') { moneyInput(t); return; }
   if (!e) return;
