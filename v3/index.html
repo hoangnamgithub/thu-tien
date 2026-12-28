@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://script.google.com">
 <link rel="preconnect" href="https://script.googleusercontent.com">
 <title>Thu tiền CLB</title>
-<script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+<script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer onerror="window.__osBlocked = true"></script>
 <script>
   window.OneSignalDeferred = window.OneSignalDeferred || [];
   OneSignalDeferred.push(function (OneSignal) {
@@ -213,7 +213,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 </script>
 <script>
 var INIT = (function () { var p = {}; try { new URLSearchParams(location.search).forEach(function (v, k) { p[k] = v; }); } catch (e) {} p.app = '1'; return { params: p }; })();
-var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.2.2", dataAt: 0, os: true };
+var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.2.3", dataAt: 0, os: true };
 
 // ============ CHIA TIỀN (giống hệt Code.gs) ============
 // <split>
@@ -1502,10 +1502,21 @@ function pushIOSBrowser() {
   var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   return ios && !(window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches));
 }
+/** Dịch vụ thông báo (OneSignal) bị trình duyệt chặn: Edge "Ngăn theo dõi: Nghiêm ngặt", Brave, trình chặn quảng cáo… */
+function osBlockedMsg() {
+  // Script bị chặn hẳn, hoặc tải được nhưng gọi máy chủ OneSignal bị chặn (khởi động lỗi mạng) trên Edge
+  var edgeStrict = /Edg\//.test(navigator.userAgent) && window.__osInitErr && /fetch|network|Failed|blocked/i.test(window.__osInitErr);
+  if (!window.__osBlocked && !edgeStrict) return '';
+  var edge = /Edg\//.test(navigator.userAgent);
+  return 'Trình duyệt đang chặn dịch vụ thông báo. ' + (edge
+    ? 'Trên Edge: bấm biểu tượng ổ khóa cạnh địa chỉ trang → tắt "Tracking prevention" (Ngăn theo dõi) cho trang này → tải lại app.'
+    : 'Tắt chặn theo dõi / trình chặn quảng cáo cho trang này rồi tải lại app.');
+}
 function withOS(fn, ms) {
   return new Promise(function (res, rej) {
     if (!window.OneSignalDeferred) { rej(new Error('Thông báo chỉ có trong app thu-tien-v3.')); return; }
-    var done = false, t = setTimeout(function () { if (!done) rej(new Error(window.__osInitErr ? 'Dịch vụ thông báo lỗi: ' + window.__osInitErr : 'Chưa tải được dịch vụ thông báo, kiểm tra mạng rồi thử lại.')); }, ms || 15000);
+    var done = false, t = setTimeout(function () { if (!done) rej(new Error(osBlockedMsg() || (window.__osInitErr ? 'Dịch vụ thông báo lỗi: ' + window.__osInitErr : 'Chưa tải được dịch vụ thông báo, kiểm tra mạng rồi thử lại.'))); }, ms || 15000);
+    if (osBlockedMsg()) { clearTimeout(t); rej(new Error(osBlockedMsg())); return; }
     OneSignalDeferred.push(function (OS) { Promise.resolve().then(function () { return fn(OS); }).then(function (v) { done = true; clearTimeout(t); res(v); }, function (e) { done = true; clearTimeout(t); rej(e); }); });
   });
 }
@@ -1548,6 +1559,7 @@ function pushCard() {
   if (!window.V3) return '';
   if (pushIOSBrowser()) return '<div class="card small">🔔 <b>Muốn nhận thông báo</b> khi buổi mới chốt tiền và khi đã nhận tiền? Cài app lên màn hình chính (Chia sẻ → Thêm vào MH chính) rồi mở từ biểu tượng.</div>';
   if (!pushOk()) return '';
+  if (osBlockedMsg()) return '<div class="card small">🔕 ' + esc(osBlockedMsg()) + '</div>';
   if (typeof Notification === 'undefined' || !('PushManager' in window)) return '<div class="card small">🔕 Máy này chưa nhận được thông báo từ app web (iPhone cần <b>iOS 16.4 trở lên</b>: Cài đặt → Cài đặt chung → Cập nhật phần mềm). Các tính năng khác vẫn dùng bình thường.</div>';
   if (S.push.busy) return '<div class="card small">⏳ Đang bật thông báo… (nếu iPhone hỏi, chọn <b>Cho phép</b>)' + pushDiag() + '</div>';
   if (S.push.opted) return '<div class="card"><div class="between"><div class="small">🔔 <b>Đã bật thông báo</b><div class="tiny muted">Báo khi buổi mới chốt tiền và khi đã nhận tiền của bạn.</div></div><button class="btn sm ghost" data-act="pushOff">Tắt</button></div>' + pushDiag() + '</div>';
