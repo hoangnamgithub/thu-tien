@@ -265,7 +265,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 </script>
 <script>
 var INIT = (function () { var p = {}; try { new URLSearchParams(location.search).forEach(function (v, k) { p[k] = v; }); } catch (e) {} p.app = '1'; return { params: p }; })();
-var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.6.0", dataAt: 0, os: true };
+var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.6.1", dataAt: 0, os: true };
 
 // ============ CHIA TIỀN (giống hệt Code.gs) ============
 // <split>
@@ -872,11 +872,13 @@ function adminOverview() {
     (d.pushReady && list.length && +(d.settings || {}).REMIND_ON ? '<div class="tiny muted" style="margin:-4px 0 8px">⏰ Đang tự nhắc ' + rmEveryText(rmCfg(d)) + ' (đổi ở Cài đặt)</div>' : '');
   if (!list.length) h += '<div class="empty">Không ai còn nợ 🎉</div>';
   else h += list.map(function (o) {
-    var open = S.admin.openM[o.m];
-    var r = '<div style="border-bottom:1px solid var(--line);padding:9px 0"><div class="between" data-act="toggleM" data-id="' + esc(o.m) + '" style="cursor:pointer"><div><b>' + esc(mname(o.m)) + '</b> <span class="tiny muted">' + o.rows.length + ' buổi</span></div><div class="row"><b>' + money(o.owed) + '</b><span class="tiny muted">' + (open ? '▲' : '▼') + '</span></div></div>';
+    var open = S.admin.openM[o.m], rmN = 0, rmAt = '';
+    o.rows.forEach(function (a) { var x = remindInfo(a.s, a.m); if (x) { rmN = Math.max(rmN, x.n); if (x.at > rmAt) rmAt = x.at; } });
+    var r = '<div style="border-bottom:1px solid var(--line);padding:9px 0"><div class="between" data-act="toggleM" data-id="' + esc(o.m) + '" style="cursor:pointer"><div><b>' + esc(mname(o.m)) + '</b> <span class="tiny muted">' + o.rows.length + ' buổi</span>' +
+      (rmN ? '<div class="tiny" style="color:var(--link)">🔔 Đã nhắc ' + rmN + ' lần · gần nhất ' + fdt(rmAt) + '</div>' : (d.noPush || {})[o.m] ? '<div class="tiny muted">🔕 Chưa bật thông báo</div>' : '') + '</div><div class="row"><b>' + money(o.owed) + '</b><span class="tiny muted">' + (open ? '▲' : '▼') + '</span></div></div>';
     if (open) {
       r += '<table class="tbl" style="margin-top:6px">' + o.rows.sort(function (x, y) { return IDX.s[x.s].date < IDX.s[y.s].date ? -1 : 1; }).map(function (a) {
-        return '<tr><td>' + fdate(IDX.s[a.s].date) + '<div class="tiny muted">' + breakdown(a, IDX.s[a.s]) + '</div></td><td class="r">' + money(a.owed) + '<br>' + pill(a.st) + '</td><td><div class="acts">' + stBtns(a.s, a) + '</div></td></tr>';
+        return '<tr><td>' + fdate(IDX.s[a.s].date) + '<div class="tiny muted">' + breakdown(a, IDX.s[a.s]) + '</div>' + remindLine(a.s, a) + '</td><td class="r">' + money(a.owed) + '<br>' + pill(a.st) + '</td><td><div class="acts">' + stBtns(a.s, a) + '</div></td></tr>';
       }).join('') + '</table><button class="btn ok sm" data-act="allPaid" data-id="' + esc(o.m) + '">Ghi nhận trả hết (' + money(o.owed) + ')</button>';
     }
     return r + '</div>';
@@ -896,7 +898,7 @@ function adminSessions() {
       var rows = (IDX.bySess[s.id] || []).slice().sort(function (a, b) { var o = { unpaid: 0, partial: 0, pending: 1, over: 2, paid: 3 }; return o[a.st] - o[b.st] || mname(a.m).localeCompare(mname(b.m), 'vi'); });
       r += '<div class="tiny muted" style="margin:8px 0">' + (s.shuttleDesc ? '🏸 ' + esc(s.shuttleDesc) + ' · ' : '') + 'Đã thu ' + money(st.collected) + ' / còn ' + money(st.owed) + (s.note ? ' · 📝 ' + esc(s.note) : '') + '</div>' +
         '<table class="tbl"><tr><th>Người</th><th class="r">Phải trả</th><th class="r">Đã trả</th><th></th></tr>' + rows.map(function (a) {
-          return '<tr><td><b>' + esc(mname(a.m)) + '</b><div class="tiny muted">' + breakdown(a, s) + '</div></td><td class="r">' + money(a.due) + '</td><td class="r">' + money(a.paid) + '<br>' + pill(a.st) + '</td><td><div class="acts">' + stBtns(s.id, a) + '</div></td></tr>';
+          return '<tr><td><b>' + esc(mname(a.m)) + '</b><div class="tiny muted">' + breakdown(a, s) + '</div>' + remindLine(s.id, a) + '</td><td class="r">' + money(a.due) + '</td><td class="r">' + money(a.paid) + '<br>' + pill(a.st) + '</td><td><div class="acts">' + stBtns(s.id, a) + '</div></td></tr>';
         }).join('') + '</table><div class="acts" style="margin-top:10px;justify-content:flex-start">' +
         '<button class="btn sm" data-act="remind" data-id="' + esc(s.id) + '">📋 Copy tin nhắc nợ</button>' +
         (s.draft ? '<button class="btn sm pri" data-act="publishS" data-id="' + esc(s.id) + '">📣 Công khai</button>' : '') +
@@ -1272,6 +1274,13 @@ function adminSettings() {
   return h;
 }
 // ----- TỰ ĐỘNG NHẮC NỢ -----
+/** Số lần đã nhắc một người ở một buổi (chỉ đếm tin tới được máy đã bật thông báo). */
+function remindInfo(sid, mid) { var r = (S.admin.data.reminded || {})[sid + '|' + mid]; return r ? { n: r[0], at: r[1] } : null; }
+function remindLine(sid, a) {
+  var r = remindInfo(sid, a.m);
+  if (r) return '<div class="tiny" style="color:var(--link)">🔔 Đã nhắc ' + r.n + ' lần · gần nhất ' + fdt(r.at) + '</div>';
+  return a.owed > 0 && !IDX.s[sid].draft && (S.admin.data.noPush || {})[a.m] ? '<div class="tiny muted">🔕 Chưa bật thông báo — nhắc không tới</div>' : '';
+}
 function rmCfg(d) {
   var st = d.settings || {};
   return { on: !!+st.REMIND_ON, every: +st.REMIND_EVERY || 1, unit: st.REMIND_UNIT === 'h' ? 'h' : 'd', at: st.REMIND_AT === '' || st.REMIND_AT == null ? 20 : +st.REMIND_AT, quiet: st.REMIND_QUIET || '' };
@@ -1307,7 +1316,7 @@ function rmPreview(d, c) {
   if (!c.on) return '<div class="tiny muted">Đang tắt — chỉ nhắc khi bạn bấm “🔔 Nhắc tất cả” ở Tổng quan.</div>';
   var debts = {};
   d.attend.forEach(function (a) {
-    if (a.owed <= 0 || a.report || !IDX.s[a.s] || IDX.s[a.s].draft) return;
+    if (a.owed <= 0 || a.st === 'pending' || !IDX.s[a.s] || IDX.s[a.s].draft) return;
     debts[a.m] = (debts[a.m] || 0) + a.owed;
   });
   var st = d.remindState || {}, now = Date.now();
