@@ -265,7 +265,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 </script>
 <script>
 var INIT = (function () { var p = {}; try { new URLSearchParams(location.search).forEach(function (v, k) { p[k] = v; }); } catch (e) {} p.app = '1'; return { params: p }; })();
-var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.5.2", dataAt: 0, os: true };
+var V3 = { api: "https://script.google.com/macros/s/AKfycbzS97Mjcwrh-GR8JIKrEv2TAui__SW0VFyahxE434PbYZiEC5qKZm6gAxJY_r4MrZnc/exec", version: "3.6.0", dataAt: 0, os: true };
 
 // ============ CHIA TIỀN (giống hệt Code.gs) ============
 // <split>
@@ -868,7 +868,8 @@ function adminOverview() {
     o.owed += a.owed; o.rows.push(a);
   });
   var list = Object.keys(debts).map(function (k) { return debts[k]; }).sort(function (a, b) { return b.owed - a.owed; });
-  h += '<div class="card"><div class="between"><h3>📋 Công nợ theo thành viên</h3>' + (d.pushReady && list.length ? '<button class="btn sm" data-act="notifyOwed" data-id="">🔔 Nhắc tất cả</button>' : '') + '</div>';
+  h += '<div class="card"><div class="between"><h3>📋 Công nợ theo thành viên</h3>' + (d.pushReady && list.length ? '<button class="btn sm" data-act="notifyOwed" data-id="">🔔 Nhắc tất cả</button>' : '') + '</div>' +
+    (d.pushReady && list.length && +(d.settings || {}).REMIND_ON ? '<div class="tiny muted" style="margin:-4px 0 8px">⏰ Đang tự nhắc ' + rmEveryText(rmCfg(d)) + ' (đổi ở Cài đặt)</div>' : '');
   if (!list.length) h += '<div class="empty">Không ai còn nợ 🎉</div>';
   else h += list.map(function (o) {
     var open = S.admin.openM[o.m];
@@ -1267,8 +1268,88 @@ function adminSettings() {
       (S.push.admin ? '<button class="btn sm ghost" data-act="pushAdmin" data-v="0">Tắt</button>' : '<button class="btn sm pri" data-act="pushAdmin" data-v="1">Bật</button>') + '</div>'
       : (window.V3 ? '' : '<div class="tiny muted" style="margin-top:10px">Muốn chính máy này nhận thông báo admin: mở app thu-tien-v3 trên màn hình chính → Cài đặt.</div>')) +
     '</div>';
+  h += remindCard(d);
   return h;
 }
+// ----- TỰ ĐỘNG NHẮC NỢ -----
+function rmCfg(d) {
+  var st = d.settings || {};
+  return { on: !!+st.REMIND_ON, every: +st.REMIND_EVERY || 1, unit: st.REMIND_UNIT === 'h' ? 'h' : 'd', at: st.REMIND_AT === '' || st.REMIND_AT == null ? 20 : +st.REMIND_AT, quiet: st.REMIND_QUIET || '' };
+}
+function rmRead() {
+  var q1 = $('rmQ1'), q2 = $('rmQ2');
+  return { on: $('rmOn').checked, every: Math.max(1, Math.round(+$('rmEvery').value) || 1), unit: $('rmUnit').value, at: +$('rmAt').value,
+    quiet: $('rmQOn').checked && q1.value !== q2.value ? q1.value + '-' + q2.value : '' };
+}
+function rmEveryText(c) { return c.unit === 'h' ? c.every + ' giờ/lần' : (c.every === 1 ? 'mỗi ngày' : c.every + ' ngày/lần') + ' lúc ' + c.at + 'h'; }
+// Giờ VN (UTC+7, không đổi giờ mùa hè)
+function vnH(t) { return new Date(t + 7 * 36e5).getUTCHours(); }
+function vnDayNo(t) { return Math.floor((t + 7 * 36e5) / 864e5); }
+function rmNext(c, last) {
+  if (c.unit === 'h') {
+    var t = last + c.every * 36e5, m = /^(\d+)-(\d+)$/.exec(c.quiet);
+    if (m) {
+      var a = +m[1], b = +m[2], h = vnH(t), inQ = a < b ? h >= a && h < b : h >= a || h < b;
+      if (inQ) { var day = vnDayNo(t) + (a > b && h >= a ? 1 : 0); t = Math.max(t, day * 864e5 - 7 * 36e5 + b * 36e5); }
+    }
+    return t;
+  }
+  return (vnDayNo(last) + c.every) * 864e5 - 7 * 36e5 + c.at * 36e5;
+}
+function rmWhen(t) {
+  var now = Date.now();
+  if (t <= now + 15 * 6e4) return 'trong 15 phút tới';
+  var dd = new Date(t + 7 * 36e5), hm = ('0' + dd.getUTCHours()).slice(-2) + ':' + ('0' + dd.getUTCMinutes()).slice(-2);
+  var dDay = vnDayNo(t) - vnDayNo(now);
+  return hm + (dDay === 0 ? ' hôm nay' : dDay === 1 ? ' ngày mai' : ' ' + ('0' + dd.getUTCDate()).slice(-2) + '/' + ('0' + (dd.getUTCMonth() + 1)).slice(-2));
+}
+function rmPreview(d, c) {
+  if (!c.on) return '<div class="tiny muted">Đang tắt — chỉ nhắc khi bạn bấm “🔔 Nhắc tất cả” ở Tổng quan.</div>';
+  var debts = {};
+  d.attend.forEach(function (a) {
+    if (a.owed <= 0 || a.report || !IDX.s[a.s] || IDX.s[a.s].draft) return;
+    debts[a.m] = (debts[a.m] || 0) + a.owed;
+  });
+  var st = d.remindState || {}, now = Date.now();
+  var list = Object.keys(debts).map(function (m) { return { m: m, owed: debts[m], next: rmNext(c, +st[m] || now) }; })
+    .sort(function (a, b) { return a.next - b.next; });
+  if (!list.length) return '<div class="tiny muted">Hiện không ai còn nợ 🎉 — có buổi mới công khai thì lịch tự chạy.</div>';
+  return '<div class="small" style="margin-bottom:4px"><b>Lần nhắc tới</b> (' + list.length + ' người còn nợ):</div><table class="tbl">' +
+    list.slice(0, 8).map(function (o) { return '<tr><td>' + esc(mname(o.m)) + '</td><td class="r tiny muted">' + money(o.owed) + '</td><td class="r small">' + rmWhen(o.next) + '</td></tr>'; }).join('') +
+    '</table>' + (list.length > 8 ? '<div class="tiny muted">… và ' + (list.length - 8) + ' người nữa</div>' : '');
+}
+function remindCard(d) {
+  var c = rmCfg(d), q = /^(\d+)-(\d+)$/.exec(c.quiet) || [0, 22, 8];
+  var hours = function (id, v) { var o = ''; for (var i = 0; i < 24; i++) o += '<option value="' + i + '"' + (i === +v ? ' selected' : '') + '>' + i + 'h</option>'; return '<select id="' + id + '" style="width:auto">' + o + '</select>'; };
+  var last = d.remindLast, tick = d.remindTick;
+  var status = !c.on ? '' : !d.remindTrigger
+    ? '<div class="tiny" style="color:var(--red);margin-top:8px">⚠️ Chưa có lịch chạy tự động. Mở Google Sheet → menu 💸 Thu tiền CLB → <b>⏰ Cấp quyền tự động nhắc nợ</b>, rồi bấm Lưu lại ở đây.</div>'
+    : '<div class="tiny muted" style="margin-top:8px">✅ Lịch đang chạy 15 phút/lần' + (tick ? ' · kiểm tra gần nhất ' + new Date(tick).toLocaleString('vi-VN') : '') +
+      (last && last.people ? '<br>Lần gửi gần nhất: ' + new Date(last.at).toLocaleString('vi-VN') + ' · ' + last.people + ' người (' + last.sent + ' tin tới máy đã bật thông báo)' : '') +
+      (last && last.error ? '<br><span style="color:var(--red)">Lỗi: ' + esc(last.error) + '</span>' : '') + '</div>';
+  var pre = function (v, label) { return '<button class="chip" data-act="rmPreset" data-v="' + v + '">' + label + '</button>'; };
+  return '<div class="card"><h3>⏰ Tự động nhắc nợ</h3>' +
+    (!d.pushReady ? '<div class="small muted">Cần nối OneSignal ở ô Thông báo phía trên trước.</div></div>' :
+    '<label class="line" style="gap:10px;cursor:pointer;margin-bottom:10px"><input type="checkbox" id="rmOn"' + (c.on ? ' checked' : '') + ' style="width:20px;height:20px"><b>Tự gửi thông báo nhắc người còn nợ</b></label>' +
+    '<div id="rmBox"' + (c.on ? '' : ' style="display:none"') + '>' +
+      '<div class="field"><span>Nhắc lại mỗi</span><div style="display:flex;gap:8px"><input type="number" id="rmEvery" min="1" inputmode="numeric" value="' + c.every + '" style="width:90px">' +
+        '<select id="rmUnit" style="width:auto"><option value="h"' + (c.unit === 'h' ? ' selected' : '') + '>giờ</option><option value="d"' + (c.unit === 'd' ? ' selected' : '') + '>ngày</option></select></div></div>' +
+      '<div class="chips" style="display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 12px">' + pre('6h', '6 giờ') + pre('12h', '12 giờ') + pre('1d', 'Mỗi ngày') + pre('2d', '2 ngày') + pre('3d', '3 ngày') + pre('7d', '1 tuần') + '</div>' +
+      '<div id="rmD" class="field"' + (c.unit === 'd' ? '' : ' style="display:none"') + '><span>Gửi vào lúc</span>' + hours('rmAt', c.at) + '</div>' +
+      '<div id="rmH" class="field"' + (c.unit === 'h' ? '' : ' style="display:none"') + '><label class="line" style="gap:8px;flex-wrap:wrap;cursor:pointer"><input type="checkbox" id="rmQOn"' + (c.quiet || !c.on ? ' checked' : '') + '> Không gửi từ ' + hours('rmQ1', q[1]) + ' đến ' + hours('rmQ2', q[2]) + '</label></div>' +
+      '<div class="tiny muted" style="margin-bottom:10px">Chỉ nhắc người còn nợ ở buổi đã công khai (không nhắc người đã báo “Tôi đã chuyển”). Trả đủ là tự thôi nhắc. Mỗi người tính giờ riêng từ lần nhắc gần nhất — bấm “Nhắc tất cả” hay “Báo tiền buổi này” cũng tính là một lần.</div>' +
+    '</div>' +
+    '<div id="rmPrev">' + rmPreview(d, c) + '</div>' + status +
+    '<button class="btn pri block" data-act="saveRemind" style="margin-top:12px">Lưu nhắc nợ</button></div>');
+}
+function rmSync() {
+  var c = rmRead();
+  $('rmBox').style.display = c.on ? '' : 'none';
+  $('rmD').style.display = c.unit === 'd' ? '' : 'none';
+  $('rmH').style.display = c.unit === 'h' ? '' : 'none';
+  $('rmPrev').innerHTML = rmPreview(S.admin.data, c);
+}
+
 /** Tin nhắc nợ dạng danh sách để dán vào Zalo/Messenger. */
 function remindText(id) {
   var s = IDX.s[id], LINE = '━━━━━━━━━━━━━━';
@@ -1488,6 +1569,15 @@ var ACT = {
       toast(r.people ? 'Đã gửi cho ' + r.people + ' người còn nợ (' + r.sent + ' tin tới máy đã bật thông báo).' : 'Không ai còn nợ.', 4500);
     }).catch(function (e) { toast(errMsg(e), 4000); });
   },
+  rmPreset: function (el) {
+    var v = attr(el, 'data-v'); $('rmEvery').value = parseInt(v, 10); $('rmUnit').value = v.slice(-1); rmSync();
+  },
+  saveRemind: function () {
+    var c = rmRead();
+    adminCall('adminSetRemind', c).then(function (d) {
+      toast(d && d.remindWarn ? d.remindWarn : c.on ? 'Đã bật tự động nhắc: ' + rmEveryText(c) + '.' : 'Đã tắt tự động nhắc.', d && d.remindWarn ? 6000 : 3000);
+    }).catch(function () {});
+  },
   pushOn: function () { pushEnable(); },
   pushOff: function () { withOS(function (OS) { return OS.User.PushSubscription.optOut(); }).then(pushRefresh).catch(function () {}); },
   pushAdmin: function (el) {
@@ -1536,6 +1626,7 @@ document.addEventListener('change', function (ev) {
   var t = ev.target, e = S.admin.edit;
   if (t.id === 'meSel') { S.me = t.value; lsSet('clb_me', S.me || null); S.selFor = ''; S.filter = 'unpaid'; render(); if (S.push.opted && S.me) withOS(function (OS) { return OS.login(S.me); }).catch(function () {}); return; }
   if (t.id === 'hMonth') { S.hMonth = t.value; render(); return; }
+  if (/^rm(On|Unit|At|QOn|Q1|Q2)$/.test(t.id)) { rmSync(); return; }
   if (t.hasAttribute('data-sel')) { S.sel[attr(t, 'data-sel')] = t.checked; render(); return; }
   if (!e) return;
   if (t.hasAttribute('data-mid')) {
@@ -1549,6 +1640,7 @@ document.addEventListener('change', function (ev) {
 document.addEventListener('input', function (ev) {
   var t = ev.target, e = S.admin.edit;
   if (t.id === 'appQ') { S.appQuery = t.value; renderPay(); return; }
+  if (t.id === 'rmEvery') { rmSync(); return; }
   if (t.id === 'txQ') { S.admin.txQ = t.value; S.admin.txShow = 0; var l = $('txList'); if (l) l.innerHTML = txListHtml(); return; }
   if (t.id === 'mQ') { var q = t.value.trim().toLowerCase(); document.querySelectorAll('#mgrid label, #ggrid label').forEach(function (l) { l.style.display = !q || attr(l, 'data-name').indexOf(q) >= 0 ? '' : 'none'; }); return; }
   if (t.id === 'cph' || t.id === 'sCph' || t.id === 'ntPrice' || t.id === 'tyPrice') { moneyInput(t); return; }
